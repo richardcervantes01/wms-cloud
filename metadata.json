@@ -1,0 +1,8 @@
+{
+  "name": "WMS Cloud Corporativo",
+  "description": "Plataforma ejecutiva de gestión de almacén multicliente unificado con trazabilidad Kardex, ubicaciones en piso y racks, pedidos, despachos y arquitectura lista para GitHub y Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

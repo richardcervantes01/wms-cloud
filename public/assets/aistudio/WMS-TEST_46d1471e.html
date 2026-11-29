@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WMS Cloud — Plataforma de Gestión de Almacén</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .subtab-active { border-bottom: 2px solid #0284c7; color: #0284c7; font-weight: 600; }
+    .saas-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.85rem; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
+
+    /* Ribbon ERP oscuro */
+    .ribbon-tab-active {
+      background-color: #262930;
+      color: #38bdf8;
+      border-top: 2px solid #0ea5e9;
+      font-weight: 600;
+    }
+    .ribbon-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-width: 74px;
+      max-width: 96px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      color: #e2e8f0;
+      transition: all 0.15s ease;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .ribbon-btn:hover { background-color: rgba(255, 255, 255, 0.08); color: #ffffff; }
+    .ribbon-btn-active { background-color: rgba(14, 165, 233, 0.22); color: #ffffff; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45); }
+
+    /* Fondo Home con arcos sutiles */
+    .home-bg {
+      background-color: #161d27;
+      background-image:
+        radial-gradient(circle at 88% 45%, rgba(56, 189, 248, 0.06) 0%, transparent 45%),
+        radial-gradient(circle at 12% 85%, rgba(99, 102, 241, 0.06) 0%, transparent 40%);
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade { animation: fadeIn 0.22s ease-out; }
+
+    /* ===== ANIMACIONES LOGIN ===== */
+    .warehouse-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    @keyframes nodePulse { 0%, 100% { transform: scale(1); opacity: 0.45; } 50% { transform: scale(1.8); opacity: 1; } }
+    .pulse-node { animation: nodePulse 2.6s ease-in-out infinite; }
+    @keyframes cajaCinta {
+      0% { transform: translateX(-60px); opacity: 0; }
+      12% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateX(300px); opacity: 0; }
+    }
+    .caja-mov-1 { animation: cajaCinta 4.2s linear infinite; }
+    .caja-mov-2 { animation: cajaCinta 4.2s linear infinite 2.1s; }
+    @keyframes laserParpadeo { 0%, 100% { opacity: 0.25; } 45%, 55% { opacity: 0.95; } }
+    .laser-beam { animation: laserParpadeo 1.4s ease-in-out infinite; }
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake { animation: shakeError 0.36s ease-in-out; }
+
+    /* ===== ANIMACIONES SPLASH SCREEN ===== */
+    @keyframes laserSweep { 0% { top: 8%; opacity: 0.8; } 50% { top: 88%; opacity: 1; } 100% { top: 8%; opacity: 0.8; } }
+    .splash-laser { animation: laserSweep 1.1s ease-in-out infinite; }
+    @keyframes progressFill { 0% { width: 0%; } 60% { width: 78%; } 100% { width: 100%; } }
+    .splash-bar { animation: progressFill 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* ===== ENTRADA ESCALONADA DASHBOARD ===== */
+    @keyframes fadeUpStagger { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    .stagger-item { opacity: 0; animation: fadeUpStagger 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .stagger-1 { animation-delay: 0.04s; }
+    .stagger-2 { animation-delay: 0.11s; }
+    .stagger-3 { animation-delay: 0.18s; }
+    .stagger-4 { animation-delay: 0.25s; }
+    .stagger-5 { animation-delay: 0.32s; }
+
+    /* ===== ANIMACIÓN TRABAJADORES CAVANDO ===== */
+    @keyframes cavarIzq { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(15deg); } }
+    @keyframes cavarDer { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-15deg); } }
+    @keyframes tierraSalta {
+      0%, 100% { opacity: 0; transform: translateY(0px) scale(0.7); }
+      50% { opacity: 1; transform: translateY(-10px) scale(1.1); }
+    }
+    .brazo-izq { transform-origin: 112px 124px; animation: cavarIzq 1.3s ease-in-out infinite; }
+    .brazo-der { transform-origin: 248px 124px; animation: cavarDer 1.3s ease-in-out infinite 0.65s; }
+    .tierra-1 { animation: tierraSalta 1.3s ease-in-out infinite 0.2s; }
+    .tierra-2 { animation: tierraSalta 1.3s ease-in-out infinite 0.85s; }
+  </style>
+</head>
+<body class="bg-[#161d27] text-slate-800 antialiased">
+
+  <!-- ======================================================================= -->
+  <!-- PANTALLA DE LOGIN (SOLO USUARIO Y CONTRASEÑA)                           -->
+  <!-- ======================================================================= -->
+  <div id="vista-login" class="min-h-screen flex bg-slate-950">
+    <div class="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#162235] to-[#0f172a] text-white p-12 flex-col justify-between warehouse-grid">
+      <div class="absolute -top-24 -left-24 w-96 h-96 bg-sky-600/20 rounded-full blur-3xl"></div>
+      <div class="absolute bottom-0 right-0 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl"></div>
+
+      <span class="pulse-node absolute top-28 right-24 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400/60"></span>
+      <span class="pulse-node absolute top-44 right-48 w-2 h-2 rounded-full bg-sky-400 shadow-lg shadow-sky-400/60" style="animation-delay: 0.7s;"></span>
+      <span class="pulse-node absolute bottom-36 left-20 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-lg shadow-amber-400/60" style="animation-delay: 1.3s;"></span>
+
+      <div class="relative z-10 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-600 flex items-center justify-center shadow-lg shadow-sky-600/30">
+          <i data-lucide="boxes" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <span class="font-extrabold text-xl tracking-tight">WMS <span class="text-sky-400">Cloud</span></span>
+          <span class="ml-2 text-[10px] uppercase tracking-widest bg-sky-500/20 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-full font-semibold">ERP</span>
+        </div>
+      </div>
+
+      <div class="relative z-10 space-y-6 max-w-md">
+        <h1 class="text-4xl font-extrabold leading-tight tracking-tight">
+          Tu logística bajo control en tiempo real.
+        </h1>
+        <p class="text-slate-300 text-sm leading-relaxed">
+          Administra múltiples bodegas en Piso y Racks, registra recepciones con correlativo automático, consulta el Kardex y visualiza la rotación en tu Mapa de Calor.
+        </p>
+
+        <div class="bg-slate-900/70 backdrop-blur border border-white/10 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+            <span class="font-semibold text-sky-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Escaneo en tiempo real
+            </span>
+            <span class="font-mono text-[10px] text-slate-500">SKU • UBICACIÓN • KARDEX</span>
+          </div>
+          <svg viewBox="0 0 320 92" class="w-full h-auto overflow-hidden" xmlns="http://www.w3.org/2000/svg">
+            <rect x="142" y="6" width="36" height="12" rx="4" fill="#334155" stroke="#0ea5e9" stroke-width="1.2"/>
+            <rect x="152" y="18" width="16" height="4" rx="1" fill="#38bdf8"/>
+            <polygon class="laser-beam" points="154,22 166,22 184,70 136,70" fill="url(#laserGrad)"/>
+            <line class="laser-beam" x1="160" y1="22" x2="160" y2="70" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <defs>
+              <linearGradient id="laserGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.05"/>
+              </linearGradient>
+            </defs>
+            <g class="caja-mov-1">
+              <rect x="0" y="34" width="44" height="34" rx="5" fill="#d97706" stroke="#fbbf24" stroke-width="1.2"/>
+              <rect x="16" y="34" width="12" height="10" fill="#fef3c7" opacity="0.8"/>
+              <rect x="8" y="52" width="18" height="10" rx="1.5" fill="#ffffff"/>
+              <line x1="11" y1="54" x2="11" y2="60" stroke="#0f172a" stroke-width="1.2"/>
+              <line x1="14" y1="54" x2="14" y2="60" stroke="#0f172a" stroke-width="2"/>
+              <line x1="18" y1="54" x2="18" y2="60" stroke="#0f172a" stroke-width="1"/>
+              <line x1="21" y1="54" x2="21" y2="60" stroke="#0f172a" stroke-width="1.8"/>
+            </g>
+            <g class="caja-mov-2">
+              <rect x="0" y="38" width="38" height="30" rx="5" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
+              <rect x="13" y="38" width="12" height="8" fill="#bae6fd" opacity="0.85"/>
+              <rect x="7" y="53" width="16" height="9" rx="1.5" fill="#ffffff"/>
+              <line x1="10" y1="55" x2="10" y2="60" stroke="#0f172a" stroke-width="1.5"/>
+              <line x1="14" y1="55" x2="14" y2="60" stroke="#0f172a" stroke-width="1"/>
+              <line x1="18" y1="55" x2="18" y2="60" stroke="#0f172a" stroke-width="1.8"/>
+            </g>
+            <rect x="4" y="70" width="312" height="12" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+            <circle cx="24" cy="76" r="3" fill="#64748b"/><circle cx="70" cy="76" r="3" fill="#64748b"/>
+            <circle cx="116" cy="76" r="3" fill="#64748b"/><circle cx="162" cy="76" r="3" fill="#64748b"/>
+            <circle cx="208" cy="76" r="3" fill="#64748b"/><circle cx="254" cy="76" r="3" fill="#64748b"/>
+            <circle cx="296" cy="76" r="3" fill="#64748b"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="relative z-10 text-xs text-slate-400">
+        © 2026 WMS Cloud Platform • Operación Laptop & Móvil
+      </div>
+    </div>
+
+    <div class="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-10 bg-slate-100">
+      <div id="login-card" class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8 space-y-6 animate-fade">
+        <div class="text-center lg:text-left space-y-1">
+          <div class="lg:hidden inline-flex items-center justify-center w-12 h-12 rounded-xl bg-sky-600 text-white mb-3 shadow-lg">
+            <i data-lucide="boxes" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-2xl font-bold text-slate-900">Iniciar sesión</h2>
+          <p class="text-sm text-slate-500">Ingresa tu usuario y contraseña asignados por el administrador.</p>
+        </div>
+
+        <form id="form-login" onsubmit="iniciarSesion(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Usuario</label>
+            <div class="relative">
+              <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="login-usuario" type="text" required autocomplete="username" placeholder="Ej: admin"
+                class="w-full pl-10 pr-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none transition" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Contraseña</label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••"
+                class="w-full pl-10 pr-10 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none transition" />
+              <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="login-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            <span id="login-error-texto">Usuario o contraseña incorrectos.</span>
+          </div>
+
+          <button id="btn-login-submit" type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2.5 rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span id="btn-login-texto">Ingresar al sistema</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+          <span>Admin inicial: <strong class="text-slate-600">admin</strong> / <strong class="text-slate-600">1111</strong></span>
+          <span class="inline-flex items-center gap-1 text-emerald-600 font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Local activo
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- SPLASH SCREEN CON ESCÁNER LÁSER                                         -->
+  <!-- ======================================================================= -->
+  <div id="vista-splash" class="hidden fixed inset-0 z-50 bg-[#111722] warehouse-grid flex flex-col items-center justify-center p-6 text-white">
+    <div class="relative flex flex-col items-center space-y-6 max-w-sm w-full text-center">
+      <div class="relative w-24 h-24 rounded-2xl bg-slate-900 border border-sky-500/40 flex items-center justify-center shadow-2xl shadow-sky-600/30 overflow-hidden">
+        <i data-lucide="boxes" class="w-11 h-11 text-sky-400"></i>
+        <div class="splash-laser absolute left-0 right-0 h-0.5 bg-rose-500 shadow-[0_0_12px_3px_rgba(244,63,94,0.8)]"></div>
+      </div>
+      <div class="space-y-1">
+        <p class="text-xs font-semibold uppercase tracking-widest text-sky-400">WMS Cloud</p>
+        <h2 id="splash-bienvenida" class="text-2xl font-extrabold tracking-tight">Bienvenido</h2>
+        <p id="splash-status" class="text-xs text-slate-400 pt-1">Cargando bodegas, ubicaciones y Kardex...</p>
+      </div>
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div id="splash-progress-bar" class="h-full bg-gradient-to-r from-sky-500 via-blue-400 to-emerald-400 rounded-full"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- APLICACIÓN PRINCIPAL ESTILO RIBBON (SUPERIOR)                           -->
+  <!-- ======================================================================= -->
+  <div id="vista-app" class="hidden min-h-screen flex flex-col pb-16 md:pb-7">
+
+    <!-- 1. BARRA DE TÍTULO SUPERIOR -->
+    <div class="bg-[#1b1d22] text-slate-300 h-9 px-3 flex items-center justify-between border-b border-slate-800 text-xs select-none">
+      <div class="flex items-center gap-3">
+        <button onclick="cambiarModulo('dashboard')" class="flex items-center gap-1.5 font-extrabold text-sky-400 hover:text-sky-300 transition">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+          <span>WMS</span>
+        </button>
+        <span class="bg-[#382d46] text-slate-200 px-4 py-1 text-[11px] font-semibold rounded-t hidden sm:inline-block">WMS Cloud</span>
+      </div>
+
+      <div class="hidden md:block text-[11px] font-semibold text-sky-400 tracking-wide">
+        WMS Cloud — Gestión Integral de Almacén
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
+          <div id="topbar-avatar" class="w-5 h-5 rounded-full bg-sky-600 text-white font-bold text-[10px] flex items-center justify-center">AD</div>
+          <span id="topbar-usuario" class="font-semibold text-slate-100">Hola, admin</span>
+        </div>
+        <button onclick="cerrarSesion()" title="Cerrar sesión" class="text-slate-400 hover:text-red-400 flex items-center gap-1 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Salir</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. BARRA DE PESTAÑAS DEL RIBBON + SELECTOR DE EMPRESA -->
+    <div class="bg-[#1f2228] text-slate-300 px-2 flex items-center justify-between border-b border-slate-700/80 text-xs overflow-x-auto">
+      <div class="flex items-center">
+        <!-- Botón azul inicio (igual al menú izquierdo del Ribbon) -->
+        <button onclick="cambiarModulo('dashboard')" title="Inicio / Dashboard" class="bg-[#0284c7] hover:bg-[#0369a1] text-white px-3.5 py-2 mr-1 flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="home" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline font-semibold">Inicio</span>
+        </button>
+
+        <button onclick="cambiarRibbonTab('general')" id="rtab-general" class="rtab px-4 py-2 hover:text-white transition whitespace-nowrap ribbon-tab-active">General</button>
+        <button onclick="cambiarRibbonTab('reportes')" id="rtab-reportes" class="rtab px-4 py-2 hover:text-white transition whitespace-nowrap text-slate-400">Reportes</button>
+        <button onclick="cambiarRibbonTab('analytics')" id="rtab-analytics" class="rtab px-4 py-2 hover:text-white transition whitespace-nowrap text-slate-400">Analytics</button>
+        <button onclick="cambiarRibbonTab('utilidades')" id="rtab-utilidades" class="rtab px-4 py-2 hover:text-white transition whitespace-nowrap text-slate-400">Configuración</button>
+      </div>
+
+      <!-- Selector de Empresa a la derecha -->
+      <div class="hidden md:flex items-center gap-2 pr-2 shrink-0">
+        <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-400"></i>
+        <span class="text-slate-400 text-[11px]">Empresa:</span>
+        <select id="select-empresa" onchange="cambiarEmpresa()" class="bg-white text-slate-900 font-semibold text-[11px] rounded px-2.5 py-1 outline-none border border-slate-500">
+          <option value="OPERACIONES LOGÍSTICAS S.A.C.">OPERACIONES LOGÍSTICAS S.A.C.</option>
+          <option value="ALMACÉN CENTRAL PERÚ S.A.C.">ALMACÉN CENTRAL PERÚ S.A.C.</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 3. CINTA DE ICONOS (RIBBON TOOLBAR) -->
+    <div class="bg-[#262930] border-b border-slate-700 px-3 py-2 overflow-x-auto shadow-md sticky top-0 z-30">
+
+      <!-- PESTAÑA RIBBON: GENERAL -->
+      <div id="ribbon-general" class="ribbon-panel flex items-stretch gap-1 min-w-max">
+        <!-- Grupo 1: Operaciones de Entrada / Salida -->
+        <div class="flex items-center gap-1 pr-3 mr-2 border-r border-slate-600/60">
+          <button onclick="cambiarModulo('recepcion')" id="rbtn-recepcion" class="ribbon-btn">
+            <i data-lucide="package-plus" class="w-6 h-6 text-sky-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Recepción</span>
+          </button>
+          <button onclick="cambiarModulo('kardex')" id="rbtn-kardex" class="ribbon-btn">
+            <i data-lucide="file-spreadsheet" class="w-6 h-6 text-emerald-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Kardex</span>
+          </button>
+          <button onclick="cambiarModulo('pedidos')" id="rbtn-pedidos" class="ribbon-btn">
+            <i data-lucide="clipboard-check" class="w-6 h-6 text-amber-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Pedidos</span>
+          </button>
+          <button onclick="cambiarModulo('despacho')" id="rbtn-despacho" class="ribbon-btn">
+            <i data-lucide="truck" class="w-6 h-6 text-orange-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Despacho</span>
+          </button>
+        </div>
+
+        <!-- Grupo 2: Almacén y Mapa de Calor -->
+        <div class="flex items-center gap-1 pr-3 mr-2 border-r border-slate-600/60">
+          <button onclick="cambiarModulo('ubicaciones')" id="rbtn-ubicaciones" class="ribbon-btn">
+            <i data-lucide="layout-grid" class="w-6 h-6 text-cyan-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Stock<br/>Ubicaciones</span>
+          </button>
+          <button onclick="cambiarModulo('mapa')" id="rbtn-mapa" class="ribbon-btn">
+            <i data-lucide="flame" class="w-6 h-6 text-rose-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Mapa de<br/>Calor</span>
+          </button>
+        </div>
+
+        <!-- Grupo 3: Maestros rápidos -->
+        <div class="flex items-center gap-1">
+          <button onclick="abrirConfigSubtab('productos')" id="rbtn-cfg-productos" class="ribbon-btn">
+            <i data-lucide="package" class="w-6 h-6 text-indigo-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Productos<br/>(Huella)</span>
+          </button>
+          <button onclick="abrirConfigSubtab('ubicaciones')" id="rbtn-cfg-ubicaciones" class="ribbon-btn">
+            <i data-lucide="warehouse" class="w-6 h-6 text-teal-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Crear<br/>Ubicaciones</span>
+          </button>
+          <button onclick="abrirConfigSubtab('clientes')" id="rbtn-cfg-clientes" class="ribbon-btn">
+            <i data-lucide="users" class="w-6 h-6 text-blue-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Clientes</span>
+          </button>
+          <button onclick="abrirConfigSubtab('transportes')" id="rbtn-cfg-transportes" class="ribbon-btn">
+            <i data-lucide="car" class="w-6 h-6 text-slate-300 mb-1"></i>
+            <span class="text-[11px] leading-tight">Transporte</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PESTAÑA RIBBON: REPORTES -->
+      <div id="ribbon-reportes" class="ribbon-panel hidden flex items-stretch gap-1 min-w-max">
+        <button onclick="cambiarModulo('kardex')" class="ribbon-btn">
+          <i data-lucide="clipboard-list" class="w-6 h-6 text-emerald-400 mb-1"></i>
+          <span class="text-[11px] leading-tight">Kardex<br/>Movimientos</span>
+        </button>
+        <button onclick="cambiarModulo('ubicaciones')" class="ribbon-btn">
+          <i data-lucide="boxes" class="w-6 h-6 text-cyan-400 mb-1"></i>
+          <span class="text-[11px] leading-tight">Inventario<br/>por Ubicación</span>
+        </button>
+        <button onclick="abrirConfigSubtab('productos')" class="ribbon-btn">
+          <i data-lucide="barcode" class="w-6 h-6 text-indigo-400 mb-1"></i>
+          <span class="text-[11px] leading-tight">Maestro<br/>SKUs</span>
+        </button>
+      </div>
+
+      <!-- PESTAÑA RIBBON: ANALYTICS -->
+      <div id="ribbon-analytics" class="ribbon-panel hidden flex items-stretch gap-1 min-w-max">
+        <button onclick="cambiarModulo('dashboard')" class="ribbon-btn">
+          <i data-lucide="layout-dashboard" class="w-6 h-6 text-sky-400 mb-1"></i>
+          <span class="text-[11px] leading-tight">Panel<br/>KPIs</span>
+        </button>
+        <button onclick="cambiarModulo('mapa')" class="ribbon-btn">
+          <i data-lucide="flame" class="w-6 h-6 text-rose-400 mb-1"></i>
+          <span class="text-[11px] leading-tight">Mapa de<br/>Calor</span>
+        </button>
+      </div>
+
+      <!-- PESTAÑA RIBBON: CONFIGURACIÓN / UTILIDADES -->
+      <div id="ribbon-utilidades" class="ribbon-panel hidden flex items-stretch gap-1 min-w-max">
+        <div class="flex items-center gap-1 pr-3 mr-2 border-r border-slate-600/60">
+          <button onclick="abrirConfigSubtab('productos')" class="ribbon-btn">
+            <i data-lucide="package" class="w-6 h-6 text-indigo-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Productos</span>
+          </button>
+          <button onclick="abrirConfigSubtab('ubicaciones')" class="ribbon-btn">
+            <i data-lucide="warehouse" class="w-6 h-6 text-teal-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Ubicaciones<br/>(Bodegas)</span>
+          </button>
+          <button onclick="abrirConfigSubtab('almacen')" class="ribbon-btn">
+            <i data-lucide="shield-check" class="w-6 h-6 text-emerald-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Almacén<br/>(Estados)</span>
+          </button>
+          <button onclick="abrirConfigSubtab('clientes')" class="ribbon-btn">
+            <i data-lucide="building" class="w-6 h-6 text-sky-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Clientes</span>
+          </button>
+          <button onclick="abrirConfigSubtab('transportes')" class="ribbon-btn">
+            <i data-lucide="truck" class="w-6 h-6 text-amber-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Transporte</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="abrirConfigSubtab('usuarios')" class="ribbon-btn">
+            <i data-lucide="user-cog" class="w-6 h-6 text-violet-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Usuarios</span>
+          </button>
+          <button onclick="resetearDemo()" class="ribbon-btn">
+            <i data-lucide="rotate-ccw" class="w-6 h-6 text-rose-400 mb-1"></i>
+            <span class="text-[11px] leading-tight">Reiniciar<br/>Demo</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. ÁREA PRINCIPAL DE TRABAJO -->
+    <main id="main-workspace" class="flex-1 w-full home-bg">
+
+      <!-- ========================================================= -->
+      <!-- MÓDULO 0: INICIO / DASHBOARD (ESTILO PANTALLA PRINCIPAL)  -->
+      <!-- ========================================================= -->
+      <section id="mod-dashboard" class="modulo relative overflow-hidden min-h-[calc(100vh-175px)]">
+        <!-- Arcos decorativos de fondo a la derecha -->
+        <svg class="pointer-events-none hidden lg:block absolute right-0 top-0 h-full w-1/2 opacity-20" viewBox="0 0 500 500" fill="none">
+          <circle cx="460" cy="250" r="240" stroke="#38bdf8" stroke-width="1"/>
+          <circle cx="460" cy="250" r="180" stroke="#38bdf8" stroke-width="1"/>
+          <circle cx="460" cy="250" r="120" stroke="#38bdf8" stroke-width="1"/>
+        </svg>
+
+        <div class="relative z-10 max-w-7xl mx-auto p-6 md:p-10 space-y-8">
+          <!-- Hero de Bienvenida -->
+          <div class="space-y-4 pt-2 dash-stagger stagger-item stagger-1">
+            <div class="inline-flex flex-col">
+              <div class="text-4xl sm:text-5xl font-black tracking-tight text-white leading-none">
+                WMS <span class="text-sky-400">Cloud</span>
+              </div>
+              <span class="mt-1.5 inline-block w-fit bg-white text-slate-900 font-extrabold text-[11px] tracking-widest px-2.5 py-0.5 rounded">
+                WMS PRO
+              </span>
+            </div>
+
+            <div class="pt-2 space-y-1">
+              <h2 id="dash-bienvenida" class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Bienvenido</h2>
+              <p class="text-sm text-slate-400">Tu logística bajo control</p>
+              <div class="w-10 h-0.5 bg-sky-500 rounded-full pt-0.5"></div>
+            </div>
+
+            <!-- Píldoras de estado (Empresa / Entorno / Fecha) -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-2 text-xs text-slate-300">
+              <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-slate-700">
+                <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span id="pill-empresa">OPERACIONES LOGÍSTICAS S.A.C.</span>
+              </span>
+              <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-slate-700">
+                <i data-lucide="cloud" class="w-3.5 h-3.5 text-sky-400"></i>
+                <span>Entorno Local WMS</span>
+              </span>
+              <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-slate-700">
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span id="pill-fecha">-</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- KPI CARDS SOBRE FONDO OSCURO -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-[#1e2736]/90 border border-slate-700/80 rounded-2xl p-5 flex items-start justify-between dash-stagger stagger-item stagger-2">
+              <div>
+                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">SKUs Registrados</p>
+                <p id="kpi-skus" class="text-3xl font-extrabold text-white mt-1">0</p>
+                <p class="text-xs text-slate-400 mt-1">Catálogo activo</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-sky-500/15 text-sky-400"><i data-lucide="package" class="w-5 h-5"></i></div>
+            </div>
+
+            <div class="bg-[#1e2736]/90 border border-slate-700/80 rounded-2xl p-5 space-y-2.5 dash-stagger stagger-item stagger-3">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ocupación Almacén</p>
+                  <p id="kpi-ocupacion" class="text-3xl font-extrabold text-white mt-1">0%</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-400"><i data-lucide="grid-3x3" class="w-5 h-5"></i></div>
+              </div>
+              <div class="space-y-1">
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div id="kpi-ocupacion-barra" class="h-full bg-emerald-500 rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+                </div>
+                <p id="kpi-ocupacion-sub" class="text-[11px] text-slate-400">0 / 0 ubicaciones</p>
+              </div>
+            </div>
+
+            <div class="bg-[#1e2736]/90 border border-slate-700/80 rounded-2xl p-5 flex items-start justify-between dash-stagger stagger-item stagger-4">
+              <div>
+                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Stock Total</p>
+                <p id="kpi-stock" class="text-3xl font-extrabold text-white mt-1">0</p>
+                <p class="text-xs text-slate-400 mt-1">Unidades / Cajas en almacén</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-indigo-500/15 text-indigo-400"><i data-lucide="layers" class="w-5 h-5"></i></div>
+            </div>
+
+            <div class="bg-[#1e2736]/90 border border-slate-700/80 rounded-2xl p-5 flex items-start justify-between dash-stagger stagger-item stagger-5">
+              <div>
+                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Movimientos Kardex</p>
+                <p id="kpi-movs" class="text-3xl font-extrabold text-white mt-1">0</p>
+                <p id="kpi-bodegas-sub" class="text-xs text-slate-400 mt-1">En 0 bodegas activas</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-amber-500/15 text-amber-400"><i data-lucide="activity" class="w-5 h-5"></i></div>
+            </div>
+          </div>
+
+          <!-- ÚLTIMOS MOVIMIENTOS -->
+          <div class="bg-[#1e2736]/90 border border-slate-700/80 rounded-2xl overflow-hidden dash-stagger stagger-item stagger-5">
+            <div class="px-5 py-3.5 border-b border-slate-700/80 flex items-center justify-between">
+              <h3 class="font-bold text-slate-200 text-xs uppercase tracking-wider">Últimos Movimientos del Kardex</h3>
+              <button onclick="cambiarModulo('kardex')" class="text-xs font-semibold text-sky-400 hover:text-sky-300">Ver Kardex completo →</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-slate-900/60 text-slate-400 uppercase border-b border-slate-700/80">
+                  <tr>
+                    <th class="px-4 py-2.5">Fecha</th>
+                    <th class="px-4 py-2.5">Orden</th>
+                    <th class="px-4 py-2.5">Ubicación</th>
+                    <th class="px-4 py-2.5">Producto</th>
+                    <th class="px-4 py-2.5 text-right">Cantidad</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-ultimos-movs" class="divide-y divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- CONTENEDOR DE MÓDULOS OPERATIVOS (FONDO CLARO LIMPIO)     -->
+      <!-- ========================================================= -->
+      <div id="contenedor-modulos-internos" class="hidden bg-slate-100 min-h-[calc(100vh-175px)] p-4 md:p-6">
+        <div class="max-w-7xl mx-auto">
+
+          <!-- ========================================================= -->
+          <!-- MÓDULO 1: CONFIGURACIÓN                                   -->
+          <!-- ========================================================= -->
+          <section id="mod-configuracion" class="modulo hidden space-y-5 animate-fade">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Configuración del Sistema</h2>
+                <p class="text-xs text-slate-500">Maestros de Productos, Ubicaciones, Estados de Almacén, Clientes, Transporte y Usuarios.</p>
+              </div>
+              <button onclick="cambiarModulo('dashboard')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg">✕ Cerrar</button>
+            </div>
+
+            <div class="flex gap-2 border-b border-slate-200 overflow-x-auto bg-white px-4 pt-2 rounded-t-xl border-x border-t">
+              <button onclick="cambiarSubtabConfig('productos')" id="sub-btn-productos" class="sub-btn px-4 py-2.5 text-sm whitespace-nowrap subtab-active">Productos</button>
+              <button onclick="cambiarSubtabConfig('ubicaciones')" id="sub-btn-ubicaciones" class="sub-btn px-4 py-2.5 text-sm whitespace-nowrap text-slate-500">Ubicaciones (Bodegas)</button>
+              <button onclick="cambiarSubtabConfig('almacen')" id="sub-btn-almacen" class="sub-btn px-4 py-2.5 text-sm whitespace-nowrap text-slate-500">Almacén (Estados)</button>
+              <button onclick="cambiarSubtabConfig('clientes')" id="sub-btn-clientes" class="sub-btn px-4 py-2.5 text-sm whitespace-nowrap text-slate-500">Clientes</button>
+              <button onclick="cambiarSubtabConfig('transportes')" id="sub-btn-transportes" class="sub-btn px-4 py-2.5 text-sm whitespace-nowrap text-slate-500">Transporte</button>
+              <button onclick="cambiarSubtabConfig('usuarios')" id="sub-btn-usuarios" class="sub-btn px-4 py-2.5 text-sm whitespace-nowrap text-slate-500">Usuarios</button>
+            </div>
+
+            <!-- SUBTAB: PRODUCTOS -->
+            <div id="sub-config-productos" class="sub-config space-y-5">
+              <form id="form-producto" onsubmit="guardarProducto(event)" class="saas-card p-5 space-y-5">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2 text-sm">
+                  <i data-lucide="package" class="w-4 h-4 text-sky-600"></i> 1. Registro de Producto
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Código *</label><input id="prod-codigo" required placeholder="Ej: SKU-001" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Cód adic</label><input id="prod-cod-adic" placeholder="Ej: AD-100" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Descripción (Nombre del producto) *</label><input id="prod-descripcion" required placeholder="Ej: Agua Mineral 625ml" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">UM *</label>
+                    <select id="prod-um" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="UND">UND - Unidad</option><option value="CAJA">CAJA - Caja</option><option value="PAQ">PAQ - Paquete</option><option value="KG">KG - Kilogramo</option><option value="LT">LT - Litro</option>
+                    </select>
+                  </div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Cód de barra</label><input id="prod-barra" placeholder="Ej: 7750123456789" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Familia</label><input id="prod-familia" placeholder="Ej: Bebidas / Abarrotes" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                </div>
+
+                <h3 class="font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2 pt-2 text-sm">
+                  <i data-lucide="ruler" class="w-4 h-4 text-sky-600"></i> 2. Huella Logística (Unidad y Caja — medidas en cm)
+                </h3>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="font-semibold text-sm text-slate-700 flex items-center justify-between">
+                      <span>Huella: UNIDAD</span><span class="text-xs bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full">Base</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      <div><label class="text-[11px] font-semibold text-slate-500">Alto (cm)</label><input type="number" step="0.01" min="0" id="hu-alto" oninput="calcularM3('hu')" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-slate-500">Ancho (cm)</label><input type="number" step="0.01" min="0" id="hu-ancho" oninput="calcularM3('hu')" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-slate-500">Largo (cm)</label><input type="number" step="0.01" min="0" id="hu-largo" oninput="calcularM3('hu')" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-slate-500">Peso (kg)</label><input type="number" step="0.001" min="0" id="hu-peso" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-sky-600">M3 (auto)</label><input type="text" id="hu-m3" readonly value="0.000000" class="w-full border border-sky-200 bg-sky-50 text-sky-800 font-semibold rounded-lg px-2 py-1.5 text-xs" /></div>
+                    </div>
+                  </div>
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="font-semibold text-sm text-slate-700 flex items-center justify-between">
+                      <span>Huella: CAJA</span>
+                      <div class="flex items-center gap-1.5 text-xs"><span class="text-slate-500">Und x Caja:</span><input type="number" min="1" id="hc-und" value="12" class="w-16 border rounded px-1.5 py-0.5 text-xs bg-white text-center font-semibold" /></div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      <div><label class="text-[11px] font-semibold text-slate-500">Alto (cm)</label><input type="number" step="0.01" min="0" id="hc-alto" oninput="calcularM3('hc')" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-slate-500">Ancho (cm)</label><input type="number" step="0.01" min="0" id="hc-ancho" oninput="calcularM3('hc')" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-slate-500">Largo (cm)</label><input type="number" step="0.01" min="0" id="hc-largo" oninput="calcularM3('hc')" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-slate-500">Peso (kg)</label><input type="number" step="0.001" min="0" id="hc-peso" value="0" class="w-full border rounded-lg px-2 py-1.5 text-sm bg-white" /></div>
+                      <div><label class="text-[11px] font-semibold text-emerald-600">M3 (auto)</label><input type="text" id="hc-m3" readonly value="0.000000" class="w-full border border-emerald-200 bg-emerald-50 text-emerald-800 font-semibold rounded-lg px-2 py-1.5 text-xs" /></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-5 py-2 rounded-lg text-sm flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i> Guardar Producto</button>
+                </div>
+              </form>
+
+              <div class="saas-card overflow-hidden">
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                  <h3 class="font-bold text-slate-800 text-sm">Catálogo de Productos</h3>
+                  <span id="count-productos" class="text-xs bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full font-semibold">0 SKUs</span>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b">
+                      <tr><th class="px-4 py-3">Código</th><th class="px-4 py-3">Cód adic</th><th class="px-4 py-3">Descripción</th><th class="px-4 py-3">UM</th><th class="px-4 py-3">Cód Barra</th><th class="px-4 py-3">Familia</th><th class="px-4 py-3">Huella UNIDAD</th><th class="px-4 py-3">Huella CAJA</th></tr>
+                    </thead>
+                    <tbody id="tabla-productos" class="divide-y divide-slate-100"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBTAB: UBICACIONES -->
+            <div id="sub-config-ubicaciones" class="sub-config hidden space-y-5">
+              <form onsubmit="generarBodegaUbicaciones(event)" class="saas-card p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-2 gap-2">
+                  <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm"><i data-lucide="warehouse" class="w-4 h-4 text-sky-600"></i> Generador Masivo de Bodegas y Ubicaciones</h3>
+                  <span id="preview-formato-ubi" class="text-xs font-mono bg-sky-50 text-sky-700 px-3 py-1 rounded-full border border-sky-200">Ejemplo: B01-01-01-01</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Código de Bodega *</label><input id="bod-codigo" required placeholder="Ej: B01, B02" oninput="actualizarPreviewUbicacion()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre Descriptivo *</label><input id="bod-nombre" required placeholder="Ej: Almacén Racks Principal" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Bodega *</label>
+                    <select id="bod-tipo" onchange="cambiarTipoBodega()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold">
+                      <option value="RACKS">RACKS (Bodega-Rack-Ubicación-Altura)</option>
+                      <option value="PISO">PISO (Bodega-Pasillo-Ubicación)</option>
+                    </select>
+                  </div>
+                  <div class="flex items-end"><div class="w-full bg-slate-50 border rounded-lg px-3 py-2 text-xs text-slate-600">Total a crear: <strong id="preview-total-ubi" class="text-sky-700 text-sm">18</strong> ubicaciones</div></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border">
+                  <div><label id="lbl-eje1" class="block text-xs font-semibold text-slate-700 mb-1">Cantidad de Racks *</label><input type="number" id="bod-eje1" min="1" max="50" value="2" oninput="actualizarPreviewUbicacion()" required class="w-full border rounded-lg px-3 py-2 text-sm bg-white" /></div>
+                  <div><label id="lbl-eje2" class="block text-xs font-semibold text-slate-700 mb-1">Ubicaciones por Rack *</label><input type="number" id="bod-eje2" min="1" max="50" value="3" oninput="actualizarPreviewUbicacion()" required class="w-full border rounded-lg px-3 py-2 text-sm bg-white" /></div>
+                  <div id="cont-altura"><label class="block text-xs font-semibold text-slate-700 mb-1">Niveles de Altura *</label><input type="number" id="bod-altura" min="1" max="15" value="3" oninput="actualizarPreviewUbicacion()" required class="w-full border rounded-lg px-3 py-2 text-sm bg-white" /></div>
+                </div>
+                <div class="flex justify-end"><button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-5 py-2 rounded-lg text-sm flex items-center gap-2"><i data-lucide="plus-square" class="w-4 h-4"></i> Crear Bodega y Generar Ubicaciones</button></div>
+              </form>
+
+              <div class="saas-card overflow-hidden">
+                <div class="p-4 border-b flex items-center justify-between">
+                  <h3 class="font-bold text-slate-800 text-sm">Bodegas Configuradas</h3>
+                  <span id="count-ubicaciones-total" class="text-xs bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full font-semibold">0 ubicaciones totales</span>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                      <tr><th class="px-4 py-3">Bodega</th><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">Tipo</th><th class="px-4 py-3">Estructura</th><th class="px-4 py-3">Ejemplo Código</th><th class="px-4 py-3 text-right">Total Ubicaciones</th><th class="px-4 py-3 text-center">Acción</th></tr>
+                    </thead>
+                    <tbody id="tabla-bodegas" class="divide-y divide-slate-100"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="saas-card overflow-hidden">
+                <div class="p-4 border-b flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="font-bold text-slate-800 text-sm">Maestro de Ubicaciones Creadas</h3>
+                  <select id="fil-config-bodega" onchange="renderTablaUbicacionesConfig()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white font-semibold"></select>
+                </div>
+
+                <form onsubmit="agregarUbicacionDirecta(event)" class="p-4 bg-slate-50 border-b space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5"><i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i> Agregar ubicación de forma directa</span>
+                    <span id="preview-ubi-directa" class="text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">Código: -</span>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 items-end">
+                    <div class="col-span-2 sm:col-span-2"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Bodega *</label><select id="ubi-dir-bodega" onchange="actualizarFormUbiDirecta()" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white font-semibold"></select></div>
+                    <div><label id="lbl-dir-eje1" class="block text-[11px] font-semibold text-slate-600 mb-1">Rack *</label><input id="ubi-dir-eje1" required placeholder="Ej: 01" oninput="actualizarPreviewUbiDirecta()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white uppercase" /></div>
+                    <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Ubicación *</label><input id="ubi-dir-eje2" required placeholder="Ej: 04" oninput="actualizarPreviewUbiDirecta()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white uppercase" /></div>
+                    <div id="cont-dir-altura"><label class="block text-[11px] font-semibold text-slate-600 mb-1">Altura *</label><input id="ubi-dir-altura" placeholder="Ej: 01" oninput="actualizarPreviewUbiDirecta()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white uppercase" /></div>
+                    <div class="col-span-2 sm:col-span-1"><button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs flex items-center justify-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar</button></div>
+                  </div>
+                </form>
+
+                <div class="max-h-80 overflow-y-auto">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 uppercase text-slate-500 border-b sticky top-0">
+                      <tr><th class="px-4 py-2.5">Código Ubicación</th><th class="px-4 py-2.5">Bodega</th><th class="px-4 py-2.5">Tipo</th><th class="px-4 py-2.5">Pasillo / Rack</th><th class="px-4 py-2.5">Ubicación</th><th class="px-4 py-2.5">Altura</th><th class="px-4 py-2.5 text-center">Acción</th></tr>
+                    </thead>
+                    <tbody id="tabla-ubicaciones-config" class="divide-y divide-slate-100"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBTAB: ALMACÉN (ESTADOS) -->
+            <div id="sub-config-almacen" class="sub-config hidden space-y-4">
+              <form onsubmit="guardarAlmacen(event)" class="saas-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Código *</label><input id="alm-codigo" required placeholder="Ej: BLOQ" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Estado / Nombre Almacén *</label><input id="alm-nombre" required placeholder="Ej: Bloqueado" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">¿Permite Despacho?</label><select id="alm-despacho" class="w-full border rounded-lg px-3 py-2 text-sm bg-white"><option value="true">Sí (Disponible)</option><option value="false">No (Restringido)</option></select></div>
+                <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2 rounded-lg text-sm">Agregar Estado</button>
+              </form>
+              <div class="saas-card overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b"><tr><th class="px-4 py-3">Código</th><th class="px-4 py-3">Nombre (Estado de Producto)</th><th class="px-4 py-3">Permite Despacho</th></tr></thead>
+                  <tbody id="tabla-almacenes" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUBTAB: CLIENTES -->
+            <div id="sub-config-clientes" class="sub-config hidden space-y-4">
+              <form onsubmit="guardarCliente(event)" class="saas-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">RUC / DNI</label><input id="cli-ruc" placeholder="20123456789" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Razón Social / Cliente *</label><input id="cli-nombre" required placeholder="Ej: Distribuidora Norte SAC" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2 rounded-lg text-sm">Agregar Cliente</button>
+              </form>
+              <div class="saas-card overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b"><tr><th class="px-4 py-3">RUC / DNI</th><th class="px-4 py-3">Cliente</th></tr></thead>
+                  <tbody id="tabla-clientes" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUBTAB: TRANSPORTES -->
+            <div id="sub-config-transportes" class="sub-config hidden space-y-4">
+              <form onsubmit="guardarTransporte(event)" class="saas-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Placa *</label><input id="tra-placa" required placeholder="Ej: ABC-123" class="w-full border rounded-lg px-3 py-2 text-sm uppercase" /></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Unidad *</label><input id="tra-tipo" required placeholder="Ej: Furgón 5TN" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-4 py-2 rounded-lg text-sm">Agregar Unidad</button>
+              </form>
+              <div class="saas-card overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b"><tr><th class="px-4 py-3">Placa</th><th class="px-4 py-3">Tipo de Unidad</th></tr></thead>
+                  <tbody id="tabla-transportes" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- SUBTAB: USUARIOS -->
+            <div id="sub-config-usuarios" class="sub-config hidden space-y-5">
+              <div id="aviso-solo-admin" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 text-xs font-medium flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                <span>Solo los usuarios con rol <strong>Administrador</strong> pueden crear o modificar cuentas de usuario.</span>
+              </div>
+
+              <form id="form-usuario" onsubmit="guardarUsuario(event)" class="saas-card p-5 space-y-4">
+                <div class="flex items-center justify-between border-b pb-2">
+                  <h3 id="titulo-form-usuario" class="font-bold text-slate-800 flex items-center gap-2 text-sm"><i data-lucide="user-plus" class="w-4 h-4 text-sky-600"></i> Crear Nuevo Usuario</h3>
+                  <button type="button" id="btn-cancelar-edicion-usr" onclick="cancelarEdicionUsuario()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800">Cancelar edición</button>
+                </div>
+                <input type="hidden" id="usr-edit-id" value="" />
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre completo (Bienvenida) *</label><input id="usr-nombre" required placeholder="Ej: Carlos Pérez" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Usuario (Login y "Hola, ...") *</label><input id="usr-login" required placeholder="Ej: cperez" class="w-full border rounded-lg px-3 py-2 text-sm lowercase" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Contraseña *</label><input id="usr-pass" type="text" required placeholder="Ej: 1234" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+                  <div><label class="block text-xs font-semibold text-slate-600 mb-1">Rol *</label><select id="usr-rol" class="w-full border rounded-lg px-3 py-2 text-sm bg-white"><option value="Administrador">Administrador</option><option value="Supervisor">Supervisor</option><option value="Operador">Operador</option></select></div>
+                </div>
+                <div class="flex justify-end"><button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-5 py-2 rounded-lg text-sm flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i> Guardar Usuario</button></div>
+              </form>
+
+              <div class="saas-card overflow-hidden">
+                <div class="p-4 border-b flex items-center justify-between">
+                  <h3 class="font-bold text-slate-800 text-sm">Usuarios Registrados</h3>
+                  <span id="count-usuarios" class="text-xs bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full font-semibold">0 usuarios</span>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b"><tr><th class="px-4 py-3">Nombre Completo</th><th class="px-4 py-3">Usuario</th><th class="px-4 py-3">Rol</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3 text-center">Acciones</th></tr></thead>
+                    <tbody id="tabla-usuarios" class="divide-y divide-slate-100"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- MÓDULO 2: RECEPCIÓN                                       -->
+          <!-- ========================================================= -->
+          <section id="mod-recepcion" class="modulo hidden space-y-5 animate-fade">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Recepción de Mercadería</h2>
+                <p class="text-xs text-slate-500">Solo se permite asignar carga en ubicaciones previamente creadas en Configuración.</p>
+              </div>
+              <button onclick="cambiarModulo('dashboard')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg">✕ Cerrar</button>
+            </div>
+
+            <div class="saas-card p-5 space-y-4">
+              <div class="flex items-center justify-between border-b pb-2">
+                <h3 class="font-bold text-slate-800 text-sm">Encabezado de Recepción</h3>
+                <span class="text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 rounded-full">Próxima Orden: <span id="rec-orden-preview">REC-000001</span></span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Registros (N° Guía) *</label><input id="rec-guia" placeholder="Ej: T001-0004521" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Fecha (No permite días anteriores) *</label><input type="date" id="rec-fecha" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Transporte (Unidad) *</label><select id="rec-transporte" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Cliente *</label><select id="rec-cliente" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Almacén (Estado del producto) *</label><select id="rec-almacen" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select></div>
+                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones (Datos adicionales)</label><input id="rec-obs" placeholder="Ej: Precinto intacto..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+              </div>
+            </div>
+
+            <div class="saas-card p-5 space-y-4">
+              <h3 class="font-bold text-slate-800 text-sm border-b pb-2">Detalle de Productos y Ubicación Destino</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 p-3.5 rounded-xl border">
+                <div class="sm:col-span-4"><label class="block text-xs font-semibold text-slate-600 mb-1">Producto (Código | Cód adic | Descripción)</label><select id="det-producto" onchange="seleccionarProductoDetalle()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select></div>
+                <div class="sm:col-span-3"><label class="block text-xs font-semibold text-slate-600 mb-1">Ubicación Creada *</label><select id="det-ubicacion" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-mono"></select></div>
+                <div class="sm:col-span-1"><label class="block text-xs font-semibold text-slate-600 mb-1">UM</label><select id="det-um" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"><option value="UND">UND</option><option value="CAJA">CAJA</option></select></div>
+                <div class="sm:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad *</label><input type="number" step="0.01" min="0.01" id="det-cantidad" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                <div class="sm:col-span-2"><button type="button" onclick="agregarLineaDetalle()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3 py-2 rounded-lg text-sm flex items-center justify-center gap-1"><i data-lucide="plus" class="w-4 h-4"></i> Añadir</button></div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b"><tr><th class="px-4 py-2.5">Código</th><th class="px-4 py-2.5">Cód adic</th><th class="px-4 py-2.5">Descripción</th><th class="px-4 py-2.5">Ubicación</th><th class="px-4 py-2.5">UM</th><th class="px-4 py-2.5 text-right">Cantidad</th><th class="px-4 py-2.5 text-center">Quitar</th></tr></thead>
+                  <tbody id="tabla-detalle-temp" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+              <div class="flex justify-end pt-2"><button type="button" onclick="confirmarRecepcion()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-lg text-sm flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Ingreso (Kardex + Ubicación)</button></div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- MÓDULO 3: KARDEX                                          -->
+          <!-- ========================================================= -->
+          <section id="mod-kardex" class="modulo hidden space-y-5 animate-fade">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Kardex de Movimientos</h2>
+                <p class="text-xs text-slate-500">Filtra por Año, Mes o Día y combina Fecha, Código, Cód adic, Descripción y Cantidad.</p>
+              </div>
+              <button onclick="cambiarModulo('dashboard')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg">✕ Cerrar</button>
+            </div>
+
+            <div class="saas-card p-4 space-y-4">
+              <div class="flex flex-wrap items-center gap-3 border-b pb-3">
+                <span class="text-xs font-bold uppercase text-slate-500">Calendario:</span>
+                <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-xs font-semibold">
+                  <button onclick="cambiarModoCalendario('DIA')" id="cal-btn-DIA" class="cal-btn px-3 py-1.5 bg-white text-slate-600">Día</button>
+                  <button onclick="cambiarModoCalendario('MES')" id="cal-btn-MES" class="cal-btn px-3 py-1.5 bg-white text-slate-600">Mes</button>
+                  <button onclick="cambiarModoCalendario('ANIO')" id="cal-btn-ANIO" class="cal-btn px-3 py-1.5 bg-white text-slate-600">Año</button>
+                  <button onclick="cambiarModoCalendario('TODOS')" id="cal-btn-TODOS" class="cal-btn px-3 py-1.5 bg-sky-600 text-white">Todos</button>
+                </div>
+                <div>
+                  <input type="date" id="fil-fecha-dia" onchange="renderKardex()" class="hidden border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+                  <input type="month" id="fil-fecha-mes" onchange="renderKardex()" class="hidden border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+                  <input type="number" id="fil-fecha-anio" min="2020" max="2035" oninput="renderKardex()" placeholder="Año" class="hidden border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-32" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input id="fil-codigo" oninput="renderKardex()" placeholder="Filtrar por Código..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <input id="fil-cod-adic" oninput="renderKardex()" placeholder="Filtrar por Cód adic..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <input id="fil-descripcion" oninput="renderKardex()" placeholder="Filtrar por Descripción..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                <input type="number" step="0.01" id="fil-cantidad" oninput="renderKardex()" placeholder="Filtrar por Cantidad exacta..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <div class="saas-card overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                    <tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Orden / Guía</th><th class="px-4 py-3">Ubicación</th><th class="px-4 py-3">Código</th><th class="px-4 py-3">Cód adic</th><th class="px-4 py-3">Descripción</th><th class="px-4 py-3">UM</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3 text-right">Cantidad</th><th class="px-4 py-3">Obs.</th></tr>
+                  </thead>
+                  <tbody id="tabla-kardex" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- MÓDULO 4: ALMACÉN (STOCK POR UBICACIÓN)                   -->
+          <!-- ========================================================= -->
+          <section id="mod-ubicaciones" class="modulo hidden space-y-5 animate-fade">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Almacén — Stock por Ubicación</h2>
+                <p class="text-xs text-slate-500">Visualiza la mercadería asignada únicamente sobre las ubicaciones creadas.</p>
+              </div>
+              <button onclick="cambiarModulo('dashboard')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg">✕ Cerrar</button>
+            </div>
+
+            <div class="saas-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select id="fil-inv-bodega" onchange="renderInventarioUbicaciones()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold"></select>
+              <select id="fil-inv-estado" onchange="renderInventarioUbicaciones()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="TODAS">Mostrar: Todas las ubicaciones</option>
+                <option value="OCUPADAS">Solo ocupadas (con stock)</option>
+                <option value="VACIAS">Solo vacías</option>
+              </select>
+              <input id="fil-inv-buscar" oninput="renderInventarioUbicaciones()" placeholder="Buscar ubicación, código o descripción..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+
+            <div class="saas-card overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                    <tr><th class="px-4 py-3">Ubicación</th><th class="px-4 py-3">Bodega / Tipo</th><th class="px-4 py-3">Código</th><th class="px-4 py-3">Cód adic</th><th class="px-4 py-3">Descripción</th><th class="px-4 py-3">UM</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3 text-right">Stock</th></tr>
+                  </thead>
+                  <tbody id="tabla-inventario-ubicaciones" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- MÓDULO 5: MAPA DE CALOR                                   -->
+          <!-- ========================================================= -->
+          <section id="mod-mapa" class="modulo hidden space-y-5 animate-fade">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Mapa de Calor de Ubicaciones</h2>
+                <p class="text-xs text-slate-500">Haz clic en cualquier ubicación para ver el detalle de mercadería alojada.</p>
+              </div>
+              <button onclick="cambiarModulo('dashboard')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg">✕ Cerrar</button>
+            </div>
+
+            <div class="saas-card p-4 flex flex-wrap items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-3">
+                <div><label class="block text-[11px] font-bold text-slate-500 uppercase">Bodega / Almacén</label><select id="mapa-bodega" onchange="renderMapaCalor()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white font-semibold"></select></div>
+                <div><label class="block text-[11px] font-bold text-slate-500 uppercase">Criterio de Calor</label><select id="mapa-criterio" onchange="renderMapaCalor()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white"><option value="STOCK">Volumen de Stock (Unidades)</option><option value="ROTACION">Rotación (N° de Movimientos)</option></select></div>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-medium">
+                <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded bg-slate-200 border inline-block"></span> Vacía</span>
+                <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded bg-sky-200 border border-sky-400 inline-block"></span> Baja</span>
+                <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded bg-amber-300 border border-amber-500 inline-block"></span> Media</span>
+                <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded bg-orange-400 border border-orange-600 inline-block"></span> Alta</span>
+                <span class="flex items-center gap-1"><span class="w-3.5 h-3.5 rounded bg-red-500 border border-red-700 inline-block"></span> Crítica</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div id="contenedor-mapa-calor" class="lg:col-span-8 space-y-4"></div>
+              <div class="lg:col-span-4">
+                <div id="panel-detalle-ubicacion" class="saas-card p-5 sticky top-28">
+                  <div class="text-center py-8 text-slate-400 text-sm">
+                    <i data-lucide="mouse-pointer-click" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+                    Selecciona una ubicación en el mapa para inspeccionar su stock y rotación.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- MÓDULOS EN CONSTRUCCIÓN (PEDIDOS Y DESPACHO)              -->
+          <!-- ========================================================= -->
+          <section id="mod-pedidos" class="modulo hidden space-y-4 animate-fade">
+            <div id="contenedor-construccion-pedidos"></div>
+          </section>
+
+          <section id="mod-despacho" class="modulo hidden space-y-4 animate-fade">
+            <div id="contenedor-construccion-despacho"></div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- 5. BARRA DE ESTADO INFERIOR AZUL (ESCRITORIO) -->
+    <footer class="hidden md:flex fixed bottom-0 left-0 right-0 h-7 bg-[#007acc] text-white text-[11px] px-4 items-center justify-between z-40 select-none">
+      <div class="flex items-center gap-3 font-medium">
+        <span id="status-nombre" class="uppercase font-bold">ADMINISTRADOR</span>
+        <span class="opacity-50">|</span>
+        <span>ENTORNO: LOCAL</span>
+        <span class="opacity-50">|</span>
+        <span id="status-usuario">USUARIO: admin</span>
+        <span class="opacity-50">|</span>
+        <span id="status-rol">ROL: Administrador</span>
+        <span class="opacity-50">|</span>
+        <span id="status-reloj" class="font-mono">00:00:00</span>
+      </div>
+      <div class="font-mono opacity-90">V. 1.0.0</div>
+    </footer>
+
+    <!-- NAVEGACIÓN INFERIOR (CELULAR) -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-[#1f2228] border-t border-slate-700 flex justify-around py-2 z-40 text-[10px] font-semibold">
+      <button onclick="cambiarModulo('dashboard')" id="nav-mob-dashboard" class="nav-mob flex flex-col items-center gap-0.5 text-sky-400"><i data-lucide="home" class="w-5 h-5"></i> Inicio</button>
+      <button onclick="cambiarModulo('recepcion')" id="nav-mob-recepcion" class="nav-mob flex flex-col items-center gap-0.5 text-slate-400"><i data-lucide="package-plus" class="w-5 h-5"></i> Recepción</button>
+      <button onclick="cambiarModulo('kardex')" id="nav-mob-kardex" class="nav-mob flex flex-col items-center gap-0.5 text-slate-400"><i data-lucide="clipboard-list" class="w-5 h-5"></i> Kardex</button>
+      <button onclick="cambiarModulo('mapa')" id="nav-mob-mapa" class="nav-mob flex flex-col items-center gap-0.5 text-slate-400"><i data-lucide="flame" class="w-5 h-5"></i> Mapa</button>
+      <button onclick="cambiarModulo('configuracion')" id="nav-mob-configuracion" class="nav-mob flex flex-col items-center gap-0.5 text-slate-400"><i data-lucide="settings" class="w-5 h-5"></i> Config</button>
+    </nav>
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-10 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================
+    // COMPONENTE VISUAL: MÓDULO EN CONSTRUCCIÓN (2 PERSONAS CAVANDO)
+    // =========================================================
+    function renderPlantillaConstruccion(contenedorId, titulo, subtitulo) {
+      document.getElementById(contenedorId).innerHTML = `
+        <div class="saas-card p-8 md:p-12 flex flex-col items-center justify-center text-center space-y-5">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> Módulo en construcción
+          </div>
+          <div class="w-full max-w-md">
+            <svg viewBox="0 0 360 220" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+              <rect x="10" y="10" width="340" height="200" rx="18" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+              <g>
+                <rect x="24" y="22" width="136" height="32" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                <polygon points="82,54 92,54 88,63" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                <line x1="83" y1="54" x2="91" y2="54" stroke="#ffffff" stroke-width="2.5"/>
+                <text x="92" y="42" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">¡En construcción!</text>
+              </g>
+              <g>
+                <rect x="200" y="22" width="136" height="32" rx="10" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+                <polygon points="268,54 278,54 272,63" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+                <line x1="269" y1="54" x2="277" y2="54" stroke="#fef3c7" stroke-width="2.5"/>
+                <text x="268" y="42" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400e">¡En construcción!</text>
+              </g>
+              <rect x="20" y="176" width="320" height="24" rx="8" fill="#e2e8f0"/>
+              <line x1="25" y1="176" x2="335" y2="176" stroke="#94a3b8" stroke-width="2"/>
+              <polygon points="38,176 46,154 54,176" fill="#f97316"/><rect x="42" y="164" width="8" height="3" fill="#ffffff"/><rect x="35" y="175" width="22" height="3" rx="1.5" fill="#ea580c"/>
+              <polygon points="306,176 314,154 322,176" fill="#f97316"/><rect x="310" y="164" width="8" height="3" fill="#ffffff"/><rect x="303" y="175" width="22" height="3" rx="1.5" fill="#ea580c"/>
+              <path d="M120 176 Q135 156 152 176 Z" fill="#a16207"/><path d="M208 176 Q225 154 242 176 Z" fill="#a16207"/>
+              <ellipse cx="180" cy="179" rx="36" ry="10" fill="#451a03"/><ellipse cx="180" cy="176" rx="34" ry="7" fill="#78350f"/>
+              <g class="tierra-1"><circle cx="168" cy="158" r="2.8" fill="#92400e"/><circle cx="176" cy="151" r="2" fill="#b45309"/></g>
+              <g class="tierra-2"><circle cx="192" cy="156" r="2.8" fill="#92400e"/><circle cx="185" cy="148" r="2" fill="#b45309"/></g>
+              <g>
+                <line x1="94" y1="146" x2="88" y2="176" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+                <line x1="106" y1="146" x2="112" y2="176" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+                <rect x="88" y="112" width="24" height="36" rx="7" fill="#f97316"/>
+                <rect x="88" y="124" width="24" height="4" fill="#fef08a"/><rect x="88" y="134" width="24" height="4" fill="#fef08a"/>
+                <circle cx="100" cy="96" r="12" fill="#fed7aa"/><circle cx="105" cy="95" r="1.6" fill="#0f172a"/>
+                <path d="M87 93 C87 82, 113 82, 113 93 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.2"/>
+                <rect x="85" y="92" width="31" height="3.5" rx="1.5" fill="#eab308"/>
+                <g class="brazo-izq">
+                  <line x1="108" y1="120" x2="128" y2="132" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                  <line x1="122" y1="116" x2="165" y2="168" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+                  <path d="M161 163 L174 169 L169 178 L156 172 Z" fill="#64748b" stroke="#334155" stroke-width="1"/>
+                </g>
+              </g>
+              <g>
+                <line x1="254" y1="146" x2="248" y2="176" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+                <line x1="266" y1="146" x2="272" y2="176" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+                <rect x="248" y="112" width="24" height="36" rx="7" fill="#3b82f6"/>
+                <rect x="248" y="124" width="24" height="4" fill="#fef08a"/><rect x="248" y="134" width="24" height="4" fill="#fef08a"/>
+                <circle cx="260" cy="96" r="12" fill="#fed7aa"/><circle cx="255" cy="95" r="1.6" fill="#0f172a"/>
+                <path d="M247 93 C247 82, 273 82, 273 93 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.2"/>
+                <rect x="244" y="92" width="31" height="3.5" rx="1.5" fill="#eab308"/>
+                <g class="brazo-der">
+                  <line x1="252" y1="120" x2="232" y2="132" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+                  <line x1="238" y1="116" x2="195" y2="168" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+                  <path d="M199 163 L186 169 L191 178 L204 172 Z" fill="#64748b" stroke="#334155" stroke-width="1"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="max-w-md space-y-1.5">
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">${titulo}</h2>
+            <p class="text-sm text-slate-500">${subtitulo}</p>
+          </div>
+          <button onclick="cambiarModulo('dashboard')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-5 py-2.5 rounded-lg shadow-sm flex items-center gap-2">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Volver al Inicio
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // BASE DE DATOS LOCAL
+    // =========================================================
+    const STORAGE_KEY = 'wms_local_data_v2';
+    const SESSION_KEY = 'wms_saas_session';
+    let detalleTemp = [];
+    let modoCalendario = 'TODOS';
+    let sesionActual = null;
+
+    const pad2 = n => String(n).padStart(2, '0');
+    const formatearSegmento = v => {
+      const limpio = String(v || '').trim().toUpperCase();
+      return /^\d+$/.test(limpio) ? pad2(parseInt(limpio, 10)) : limpio;
+    };
+
+    function obtenerFechaHoy() {
+      const h = new Date();
+      return `${h.getFullYear()}-${pad2(h.getMonth() + 1)}-${pad2(h.getDate())}`;
+    }
+
+    function obtenerFechaLegible() {
+      const texto = new Date().toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
+      return texto.charAt(0).toUpperCase() + texto.slice(1);
+    }
+
+    function construirListaUbicaciones(bodegaCod, tipo, eje1Total, eje2Total, alturaTotal) {
+      const lista = [];
+      for (let i = 1; i <= eje1Total; i++) {
+        for (let j = 1; j <= eje2Total; j++) {
+          if (tipo === 'PISO') {
+            const id = `${bodegaCod}-${pad2(i)}-${pad2(j)}`;
+            lista.push({ id, bodega: bodegaCod, tipo: 'PISO', eje1: pad2(i), eje2: pad2(j), altura: null, movimientos: 0 });
+          } else {
+            for (let k = 1; k <= alturaTotal; k++) {
+              const id = `${bodegaCod}-${pad2(i)}-${pad2(j)}-${pad2(k)}`;
+              lista.push({ id, bodega: bodegaCod, tipo: 'RACKS', eje1: pad2(i), eje2: pad2(j), altura: pad2(k), movimientos: 0 });
+            }
+          }
+        }
+      }
+      return lista;
+    }
+
+    function crearDatosIniciales() {
+      const ubisB01 = construirListaUbicaciones('B01', 'RACKS', 2, 3, 3);
+      const ubisB02 = construirListaUbicaciones('B02', 'PISO', 2, 4, 1);
+      return {
+        correlativoOrden: 1,
+        usuarios: [
+          { id: 'u-admin', nombre: 'Administrador', usuario: 'admin', password: '1111', rol: 'Administrador', activo: true }
+        ],
+        almacenes: [
+          { id: '1', codigo: 'DISP', nombre: 'Disponible', permite_despacho: true },
+          { id: '2', codigo: 'CUAR', nombre: 'Cuarentena', permite_despacho: false },
+          { id: '3', codigo: 'DANA', nombre: 'Dañado', permite_despacho: false }
+        ],
+        bodegas: [
+          { codigo: 'B01', nombre: 'Almacén Racks Principal', tipo: 'RACKS', eje1: 2, eje2: 3, altura: 3 },
+          { codigo: 'B02', nombre: 'Bodega Piso Sur', tipo: 'PISO', eje1: 2, eje2: 4, altura: 0 }
+        ],
+        ubicaciones: [...ubisB01, ...ubisB02],
+        inventario: [],
+        clientes: [{ id: '1', ruc: '20554433221', nombre: 'Distribuidora Central SAC' }],
+        transportes: [{ id: '1', placa: 'ABC-123', tipo: 'Furgón 5TN' }],
+        productos: [
+          {
+            id: 'p1', codigo: 'SKU-001', cod_adic: 'AD-100', descripcion: 'Agua Mineral 625ml',
+            um: 'UND', barra: '7750123456789', familia: 'Bebidas',
+            huella_unidad: { alto: 22, ancho: 6.5, largo: 6.5, peso: 0.65, m3: 0.000930 },
+            huella_caja: { alto: 24, ancho: 28, largo: 21, peso: 8.1, m3: 0.014112, und: 12 }
+          }
+        ],
+        kardex: []
+      };
+    }
+
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || crearDatosIniciales();
+    if (!db.usuarios || !Array.isArray(db.usuarios) || db.usuarios.length === 0) {
+      db.usuarios = [{ id: 'u-admin', nombre: 'Administrador', usuario: 'admin', password: '1111', rol: 'Administrador', activo: true }];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function guardarDB() { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }
+
+    function resetearDemo() {
+      if (!confirm('¿Reiniciar todos los datos locales a los valores de ejemplo?')) return;
+      db = crearDatosIniciales();
+      detalleTemp = [];
+      guardarDB();
+      refrescarTodo();
+      mostrarToast('Datos de prueba reiniciados.');
+    }
+
+    // =========================================================
+    // AUTENTICACIÓN + SALUDOS + SPLASH
+    // =========================================================
+    function obtenerIniciales(nombre) {
+      const partes = String(nombre || 'AD').trim().split(/\s+/);
+      return partes.length === 1 ? partes[0].slice(0, 2).toUpperCase() : (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+
+    function aplicarSaludosUsuario(sesion) {
+      sesionActual = sesion;
+      const usuario = sesion?.usuario || 'admin';
+      const nombrePersona = sesion?.nombre || 'Administrador';
+      const rol = sesion?.rol || 'Administrador';
+
+      document.getElementById('topbar-usuario').textContent = `Hola, ${usuario}`;
+      document.getElementById('topbar-avatar').textContent = obtenerIniciales(nombrePersona);
+      document.getElementById('dash-bienvenida').textContent = `Bienvenido, ${nombrePersona}`;
+      document.getElementById('splash-bienvenida').textContent = `Bienvenido, ${nombrePersona}`;
+      document.getElementById('status-nombre').textContent = nombrePersona.toUpperCase();
+      document.getElementById('status-usuario').textContent = `USUARIO: ${usuario}`;
+      document.getElementById('status-rol').textContent = `ROL: ${rol}`;
+    }
+
+    function iniciarSesion(e) {
+      e.preventDefault();
+      const userInput = document.getElementById('login-usuario').value.trim().toLowerCase();
+      const passInput = document.getElementById('login-password').value.trim();
+      const errorBox = document.getElementById('login-error');
+      const errorTxt = document.getElementById('login-error-texto');
+      const card = document.getElementById('login-card');
+      const btn = document.getElementById('btn-login-submit');
+      const btnTxt = document.getElementById('btn-login-texto');
+
+      const encontrado = db.usuarios.find(u => u.usuario.toLowerCase() === userInput && u.password === passInput);
+      if (!encontrado || !encontrado.activo) {
+        errorTxt.textContent = !encontrado ? 'Usuario o contraseña incorrectos.' : 'Esta cuenta está desactivada.';
+        errorBox.classList.remove('hidden');
+        card.classList.remove('animate-shake'); void card.offsetWidth; card.classList.add('animate-shake');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
+      btn.disabled = true; btnTxt.textContent = 'Validando acceso...';
+      const sesion = { id: encontrado.id, usuario: encontrado.usuario, nombre: encontrado.nombre, rol: encontrado.rol, loggedAt: Date.now() };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sesion));
+      aplicarSaludosUsuario(sesion);
+
+      setTimeout(() => {
+        btn.disabled = false; btnTxt.textContent = 'Ingresar al sistema';
+        ejecutarSplashYEntrar(sesion);
+      }, 350);
+    }
+
+    function ejecutarSplashYEntrar(sesion) {
+      const splash = document.getElementById('vista-splash');
+      const bar = document.getElementById('splash-progress-bar');
+      const status = document.getElementById('splash-status');
+
+      document.getElementById('vista-login').classList.add('hidden');
+      splash.classList.remove('hidden');
+      bar.classList.remove('splash-bar'); void bar.offsetWidth; bar.classList.add('splash-bar');
+      status.textContent = 'Cargando bodegas, ubicaciones y Kardex...';
+      lucide.createIcons();
+
+      setTimeout(() => { status.textContent = 'Sincronizando mapa de calor...'; }, 620);
+      setTimeout(() => {
+        splash.classList.add('hidden');
+        mostrarApp(sesion);
+        mostrarToast(`Bienvenido, ${sesion.nombre}.`, 'success');
+      }, 1250);
+    }
+
+    function cerrarSesion() {
+      sessionStorage.removeItem(SESSION_KEY);
+      sesionActual = null;
+      document.getElementById('vista-app').classList.add('hidden');
+      document.getElementById('vista-login').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+      document.getElementById('login-error').classList.add('hidden');
+    }
+
+    function togglePassword() {
+      const inp = document.getElementById('login-password');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function mostrarApp(sesion) {
+      const usrActualizado = db.usuarios.find(u => u.id === sesion.id) || sesion;
+      const sesionSync = { ...sesion, nombre: usrActualizado.nombre, usuario: usrActualizado.usuario, rol: usrActualizado.rol };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sesionSync));
+
+      aplicarSaludosUsuario(sesionSync);
+      document.getElementById('pill-fecha').textContent = obtenerFechaLegible();
+      document.getElementById('vista-login').classList.add('hidden');
+      document.getElementById('vista-app').classList.remove('hidden');
+
+      renderPlantillaConstruccion('contenedor-construccion-pedidos', 'Módulo de Pedidos', 'Estamos construyendo la reserva automática de stock por ubicación (Código | Cód adic | Descripción | Cantidad).');
+      renderPlantillaConstruccion('contenedor-construccion-despacho', 'Módulo de Despacho', 'Estamos construyendo la confirmación de picking, descarga de ubicaciones y salida automática en el Kardex.');
+      cambiarModulo('dashboard');
+      refrescarTodo();
+      lucide.createIcons();
+    }
+
+    function mostrarToast(mensaje, tipo = 'success') {
+      const cont = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colores = tipo === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white border border-slate-700';
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade ${colores}`;
+      el.textContent = mensaje;
+      cont.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    // =========================================================
+    // NAVEGACIÓN RIBBON Y MÓDULOS
+    // =========================================================
+    function cambiarRibbonTab(tab) {
+      document.querySelectorAll('.ribbon-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`ribbon-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.rtab').forEach(b => {
+        b.classList.remove('ribbon-tab-active');
+        b.classList.add('text-slate-400');
+      });
+      document.getElementById(`rtab-${tab}`).classList.add('ribbon-tab-active');
+      document.getElementById(`rtab-${tab}`).classList.remove('text-slate-400');
+    }
+
+    function abrirConfigSubtab(subtab) {
+      cambiarModulo('configuracion');
+      cambiarSubtabConfig(subtab);
+    }
+
+    function cambiarEmpresa() {
+      const emp = document.getElementById('select-empresa').value;
+      document.getElementById('pill-empresa').textContent = emp;
+      mostrarToast(`Empresa activa: ${emp}`);
+    }
+
+    function cambiarModulo(nombre) {
+      const esHome = nombre === 'dashboard';
+      document.getElementById('mod-dashboard').classList.toggle('hidden', !esHome);
+      document.getElementById('contenedor-modulos-internos').classList.toggle('hidden', esHome);
+
+      document.querySelectorAll('#contenedor-modulos-internos .modulo').forEach(s => s.classList.add('hidden'));
+      if (!esHome) {
+        document.getElementById(`mod-${nombre}`).classList.remove('hidden');
+      }
+
+      // Resaltar icono activo en el Ribbon
+      document.querySelectorAll('.ribbon-btn').forEach(b => b.classList.remove('ribbon-btn-active'));
+      const btnRib = document.getElementById(`rbtn-${nombre}`);
+      if (btnRib) btnRib.classList.add('ribbon-btn-active');
+
+      // Resaltar barra móvil
+      document.querySelectorAll('.nav-mob').forEach(b => {
+        b.classList.remove('text-sky-400');
+        b.classList.add('text-slate-400');
+      });
+      const btnMob = document.getElementById(`nav-mob-${nombre}`);
+      if (btnMob) {
+        btnMob.classList.remove('text-slate-400');
+        btnMob.classList.add('text-sky-400');
+      }
+
+      if (nombre === 'dashboard') { reiniciarStaggerDashboard(); renderDashboard(); }
+      if (nombre === 'recepcion') cargarSelectsRecepcion();
+      if (nombre === 'kardex') renderKardex();
+      if (nombre === 'ubicaciones') cargarVistaInventario();
+      if (nombre === 'mapa') cargarVistaMapa();
+    }
+
+    function animarContador(elementoId, objetivo, sufijo = '') {
+      const el = document.getElementById(elementoId);
+      if (!el) return;
+      const duracion = 650, inicio = performance.now(), esDecimal = !Number.isInteger(objetivo);
+      function paso(ahora) {
+        const p = Math.min((ahora - inicio) / duracion, 1);
+        const val = objetivo * (1 - Math.pow(1 - p, 3));
+        el.textContent = (esDecimal ? val.toFixed(1) : Math.round(val)) + sufijo;
+        if (p < 1) requestAnimationFrame(paso);
+        else el.textContent = (esDecimal ? objetivo.toFixed(1) : objetivo) + sufijo;
+      }
+      requestAnimationFrame(paso);
+    }
+
+    function reiniciarStaggerDashboard() {
+      document.querySelectorAll('.dash-stagger').forEach(el => {
+        el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+      });
+    }
+
+    function renderDashboard() {
+      const totalUbis = db.ubicaciones.length;
+      const ubisOcupadas = new Set(db.inventario.filter(i => i.cantidad > 0).map(i => i.ubicacion_id)).size;
+      const pctOcup = totalUbis > 0 ? Math.round((ubisOcupadas / totalUbis) * 100) : 0;
+      const stockTotal = db.inventario.reduce((acc, i) => acc + i.cantidad, 0);
+
+      animarContador('kpi-skus', db.productos.length);
+      animarContador('kpi-ocupacion', pctOcup, '%');
+      animarContador('kpi-stock', stockTotal);
+      animarContador('kpi-movs', db.kardex.length);
+
+      document.getElementById('kpi-ocupacion-sub').textContent = `${ubisOcupadas} / ${totalUbis} ubicaciones`;
+      document.getElementById('kpi-bodegas-sub').textContent = `En ${db.bodegas.length} bodegas activas`;
+
+      const barra = document.getElementById('kpi-ocupacion-barra');
+      barra.style.width = '0%';
+      barra.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-red-500');
+      barra.classList.add(pctOcup >= 80 ? 'bg-red-500' : pctOcup >= 50 ? 'bg-amber-500' : 'bg-emerald-500');
+      setTimeout(() => { barra.style.width = `${pctOcup}%`; }, 120);
+
+      const tbody = document.getElementById('dash-ultimos-movs');
+      const recientes = db.kardex.slice(0, 6);
+      tbody.innerHTML = recientes.length === 0
+        ? '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">Aún no hay movimientos registrados. Usa el botón Recepción en la barra superior.</td></tr>'
+        : recientes.map(k => `
+            <tr class="hover:bg-white/5">
+              <td class="px-4 py-2.5 font-mono text-slate-400">${k.fecha}</td>
+              <td class="px-4 py-2.5 font-bold text-sky-400">${k.orden}</td>
+              <td class="px-4 py-2.5 font-mono font-semibold text-slate-200">${k.ubicacion_id || '-'}</td>
+              <td class="px-4 py-2.5"><span class="font-bold text-white">${k.codigo}</span> — ${k.descripcion}</td>
+              <td class="px-4 py-2.5 text-right font-bold text-emerald-400">+${k.cantidad} ${k.um}</td>
+            </tr>
+          `).join('');
+    }
+
+    function cambiarSubtabConfig(tab) {
+      document.querySelectorAll('.sub-config').forEach(d => d.classList.add('hidden'));
+      document.getElementById(`sub-config-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.sub-btn').forEach(b => { b.classList.remove('subtab-active'); b.classList.add('text-slate-500'); });
+      document.getElementById(`sub-btn-${tab}`).classList.add('subtab-active');
+      document.getElementById(`sub-btn-${tab}`).classList.remove('text-slate-500');
+      if (tab === 'ubicaciones') renderBodegasYUbicacionesConfig();
+      if (tab === 'usuarios') renderUsuarios();
+    }
+
+    // =========================================================
+    // USUARIOS
+    // =========================================================
+    const esAdminActual = () => sesionActual && sesionActual.rol === 'Administrador';
+
+    function guardarUsuario(e) {
+      e.preventDefault();
+      if (!esAdminActual()) return mostrarToast('Solo un Administrador puede gestionar usuarios.', 'error');
+      const editId = document.getElementById('usr-edit-id').value;
+      const nombre = document.getElementById('usr-nombre').value.trim();
+      const usuario = document.getElementById('usr-login').value.trim().toLowerCase();
+      const password = document.getElementById('usr-pass').value.trim();
+      const rol = document.getElementById('usr-rol').value;
+
+      if (db.usuarios.some(u => u.usuario.toLowerCase() === usuario && u.id !== editId)) {
+        return mostrarToast(`El usuario "${usuario}" ya existe.`, 'error');
+      }
+
+      if (editId) {
+        const idx = db.usuarios.findIndex(u => u.id === editId);
+        if (idx !== -1) {
+          const rolFinal = db.usuarios[idx].id === 'u-admin' ? 'Administrador' : rol;
+          db.usuarios[idx] = { ...db.usuarios[idx], nombre, usuario, password, rol: rolFinal };
+          if (sesionActual && sesionActual.id === editId) {
+            const nuevaSesion = { ...sesionActual, nombre, usuario, rol: rolFinal };
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(nuevaSesion));
+            aplicarSaludosUsuario(nuevaSesion);
+          }
+          mostrarToast(`Usuario "${usuario}" actualizado.`);
+        }
+      } else {
+        db.usuarios.push({ id: 'u-' + Date.now(), nombre, usuario, password, rol, activo: true });
+        mostrarToast(`Usuario "${usuario}" creado para ${nombre}.`);
+      }
+      guardarDB(); cancelarEdicionUsuario(); renderUsuarios();
+    }
+
+    function editarUsuario(id) {
+      if (!esAdminActual()) return;
+      const u = db.usuarios.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('usr-edit-id').value = u.id;
+      document.getElementById('usr-nombre').value = u.nombre;
+      document.getElementById('usr-login').value = u.usuario;
+      document.getElementById('usr-pass').value = u.password;
+      document.getElementById('usr-rol').value = u.rol;
+      document.getElementById('usr-rol').disabled = (u.id === 'u-admin');
+      document.getElementById('usr-login').disabled = (u.id === 'u-admin');
+      document.getElementById('titulo-form-usuario').innerHTML = `<i data-lucide="user-pen" class="w-4 h-4 text-sky-600"></i> Editando usuario: ${u.usuario}`;
+      document.getElementById('btn-cancelar-edicion-usr').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function cancelarEdicionUsuario() {
+      document.getElementById('form-usuario').reset();
+      document.getElementById('usr-edit-id').value = '';
+      document.getElementById('usr-rol').disabled = false;
+      document.getElementById('usr-login').disabled = false;
+      document.getElementById('titulo-form-usuario').innerHTML = `<i data-lucide="user-plus" class="w-4 h-4 text-sky-600"></i> Crear Nuevo Usuario`;
+      document.getElementById('btn-cancelar-edicion-usr').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function toggleEstadoUsuario(id) {
+      if (!esAdminActual() || id === 'u-admin') return;
+      const u = db.usuarios.find(x => x.id === id);
+      if (!u) return;
+      u.activo = !u.activo;
+      guardarDB(); renderUsuarios();
+      mostrarToast(`Usuario "${u.usuario}" ${u.activo ? 'activado' : 'desactivado'}.`);
+    }
+
+    function eliminarUsuario(id) {
+      if (!esAdminActual() || id === 'u-admin') return;
+      const u = db.usuarios.find(x => x.id === id);
+      if (!u || !confirm(`¿Eliminar al usuario "${u.usuario}" (${u.nombre})?`)) return;
+      db.usuarios = db.usuarios.filter(x => x.id !== id);
+      guardarDB(); renderUsuarios();
+      mostrarToast(`Usuario "${u.usuario}" eliminado.`);
+    }
+
+    function renderUsuarios() {
+      const esAdmin = esAdminActual();
+      document.getElementById('aviso-solo-admin').classList.toggle('hidden', esAdmin);
+      document.getElementById('form-usuario').classList.toggle('hidden', !esAdmin);
+      document.getElementById('count-usuarios').textContent = `${db.usuarios.length} usuarios`;
+      document.getElementById('tabla-usuarios').innerHTML = db.usuarios.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-semibold text-slate-900">${u.nombre}</td>
+          <td class="px-4 py-3 font-mono text-xs font-bold text-sky-700">${u.usuario}</td>
+          <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.rol === 'Administrador' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700'}">${u.rol}</span></td>
+          <td class="px-4 py-3">${u.activo ? '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-semibold">Activo</span>' : '<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-xs font-semibold">Inactivo</span>'}</td>
+          <td class="px-4 py-3 text-center space-x-2 text-xs">
+            ${esAdmin ? `<button onclick="editarUsuario('${u.id}')" class="text-sky-600 hover:text-sky-800 font-semibold">Editar</button>${u.id !== 'u-admin' ? `<button onclick="toggleEstadoUsuario('${u.id}')" class="text-amber-600 font-semibold">${u.activo ? 'Desactivar' : 'Activar'}</button><button onclick="eliminarUsuario('${u.id}')" class="text-red-500 font-semibold">Eliminar</button>` : '<span class="text-slate-400">(Principal)</span>'}` : '<span class="text-slate-400">Solo lectura</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================
+    // UBICACIONES (MASIVO + DIRECTO + ELIMINAR)
+    // =========================================================
+    function cambiarTipoBodega() {
+      const esPiso = document.getElementById('bod-tipo').value === 'PISO';
+      document.getElementById('lbl-eje1').textContent = esPiso ? 'Cantidad de Pasillos *' : 'Cantidad de Racks *';
+      document.getElementById('lbl-eje2').textContent = esPiso ? 'Ubicaciones por Pasillo *' : 'Ubicaciones por Rack *';
+      document.getElementById('cont-altura').classList.toggle('hidden', esPiso);
+      document.getElementById('bod-altura').required = !esPiso;
+      actualizarPreviewUbicacion();
+    }
+
+    function actualizarPreviewUbicacion() {
+      const cod = (document.getElementById('bod-codigo').value.trim().toUpperCase() || 'B01');
+      const tipo = document.getElementById('bod-tipo').value;
+      const e1 = Math.max(1, parseInt(document.getElementById('bod-eje1').value) || 1);
+      const e2 = Math.max(1, parseInt(document.getElementById('bod-eje2').value) || 1);
+      const alt = Math.max(1, parseInt(document.getElementById('bod-altura').value) || 1);
+      if (tipo === 'PISO') {
+        document.getElementById('preview-formato-ubi').textContent = `Ejemplo: ${cod}-01-01 hasta ${cod}-${pad2(e1)}-${pad2(e2)}`;
+        document.getElementById('preview-total-ubi').textContent = e1 * e2;
+      } else {
+        document.getElementById('preview-formato-ubi').textContent = `Ejemplo: ${cod}-01-01-01 hasta ${cod}-${pad2(e1)}-${pad2(e2)}-${pad2(alt)}`;
+        document.getElementById('preview-total-ubi').textContent = e1 * e2 * alt;
+      }
+    }
+
+    function generarBodegaUbicaciones(e) {
+      e.preventDefault();
+      const codigo = document.getElementById('bod-codigo').value.trim().toUpperCase();
+      const nombre = document.getElementById('bod-nombre').value.trim();
+      const tipo = document.getElementById('bod-tipo').value;
+      const eje1 = parseInt(document.getElementById('bod-eje1').value);
+      const eje2 = parseInt(document.getElementById('bod-eje2').value);
+      const altura = tipo === 'RACKS' ? parseInt(document.getElementById('bod-altura').value) : 0;
+      if (db.bodegas.some(b => b.codigo === codigo)) return mostrarToast(`La bodega "${codigo}" ya existe.`, 'error');
+      const nuevasUbis = construirListaUbicaciones(codigo, tipo, eje1, eje2, altura);
+      db.bodegas.push({ codigo, nombre, tipo, eje1, eje2, altura });
+      db.ubicaciones.push(...nuevasUbis);
+      db.ubicaciones.sort((a, b) => a.id.localeCompare(b.id));
+      guardarDB(); e.target.reset(); cambiarTipoBodega(); renderBodegasYUbicacionesConfig();
+      mostrarToast(`Bodega ${codigo} creada con ${nuevasUbis.length} ubicaciones.`);
+    }
+
+    function eliminarBodega(codigo) {
+      if (db.inventario.some(i => i.ubicacion_id.startsWith(codigo + '-') && i.cantidad > 0)) return mostrarToast(`La bodega ${codigo} tiene mercadería asignada.`, 'error');
+      if (!confirm(`¿Eliminar la bodega ${codigo} y todas sus ubicaciones?`)) return;
+      db.bodegas = db.bodegas.filter(b => b.codigo !== codigo);
+      db.ubicaciones = db.ubicaciones.filter(u => u.bodega !== codigo);
+      guardarDB(); renderBodegasYUbicacionesConfig();
+      mostrarToast(`Bodega ${codigo} eliminada.`);
+    }
+
+    function actualizarFormUbiDirecta() {
+      const bodega = db.bodegas.find(b => b.codigo === document.getElementById('ubi-dir-bodega').value);
+      const esPiso = bodega && bodega.tipo === 'PISO';
+      document.getElementById('lbl-dir-eje1').textContent = esPiso ? 'Pasillo *' : 'Rack *';
+      document.getElementById('cont-dir-altura').classList.toggle('hidden', esPiso);
+      document.getElementById('ubi-dir-altura').required = !esPiso;
+      if (esPiso) document.getElementById('ubi-dir-altura').value = '';
+      actualizarPreviewUbiDirecta();
+    }
+
+    function actualizarPreviewUbiDirecta() {
+      const bodCod = document.getElementById('ubi-dir-bodega').value;
+      const bodega = db.bodegas.find(b => b.codigo === bodCod);
+      const preview = document.getElementById('preview-ubi-directa');
+      if (!bodega) { preview.textContent = 'Código: -'; return; }
+      const e1 = formatearSegmento(document.getElementById('ubi-dir-eje1').value) || '01';
+      const e2 = formatearSegmento(document.getElementById('ubi-dir-eje2').value) || '01';
+      preview.textContent = bodega.tipo === 'PISO'
+        ? `Código: ${bodCod}-${e1}-${e2}`
+        : `Código: ${bodCod}-${e1}-${e2}-${formatearSegmento(document.getElementById('ubi-dir-altura').value) || '01'}`;
+    }
+
+    function agregarUbicacionDirecta(e) {
+      e.preventDefault();
+      const bodCod = document.getElementById('ubi-dir-bodega').value;
+      const bodega = db.bodegas.find(b => b.codigo === bodCod);
+      if (!bodega) return mostrarToast('Primero crea una Bodega.', 'error');
+      const eje1 = formatearSegmento(document.getElementById('ubi-dir-eje1').value);
+      const eje2 = formatearSegmento(document.getElementById('ubi-dir-eje2').value);
+      const altura = bodega.tipo === 'RACKS' ? formatearSegmento(document.getElementById('ubi-dir-altura').value) : null;
+      const id = bodega.tipo === 'PISO' ? `${bodCod}-${e1}-${e2}` : `${bodCod}-${e1}-${e2}-${altura}`;
+      if (db.ubicaciones.some(u => u.id === id)) return mostrarToast(`La ubicación "${id}" ya existe.`, 'error');
+      db.ubicaciones.push({ id, bodega: bodCod, tipo: bodega.tipo, eje1, eje2, altura, movimientos: 0 });
+      db.ubicaciones.sort((a, b) => a.id.localeCompare(b.id));
+      guardarDB();
+      document.getElementById('ubi-dir-eje1').value = ''; document.getElementById('ubi-dir-eje2').value = ''; document.getElementById('ubi-dir-altura').value = '';
+      renderBodegasYUbicacionesConfig(); actualizarPreviewUbiDirecta();
+      mostrarToast(`Ubicación ${id} agregada.`);
+    }
+
+    function eliminarUbicacion(ubiId) {
+      if (db.inventario.some(i => i.ubicacion_id === ubiId && i.cantidad > 0)) return mostrarToast(`La ubicación "${ubiId}" tiene stock asignado.`, 'error');
+      if (!confirm(`¿Eliminar la ubicación "${ubiId}" del maestro?`)) return;
+      db.ubicaciones = db.ubicaciones.filter(u => u.id !== ubiId);
+      guardarDB(); renderBodegasYUbicacionesConfig();
+      mostrarToast(`Ubicación ${ubiId} eliminada.`);
+    }
+
+    function renderBodegasYUbicacionesConfig() {
+      document.getElementById('count-ubicaciones-total').textContent = `${db.ubicaciones.length} ubicaciones totales`;
+      document.getElementById('tabla-bodegas').innerHTML = db.bodegas.map(b => {
+        const total = db.ubicaciones.filter(u => u.bodega === b.codigo).length;
+        const est = b.tipo === 'PISO' ? `${b.eje1} Pasillos × ${b.eje2} Ubic.` : `${b.eje1} Racks × ${b.eje2} Ubic. × ${b.altura} Alt.`;
+        return `<tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold text-sky-700">${b.codigo}</td><td class="px-4 py-3 font-medium">${b.nombre}</td><td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${b.tipo === 'RACKS' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-700'}">${b.tipo}</span></td><td class="px-4 py-3 text-xs text-slate-600">${est}</td><td class="px-4 py-3 font-mono text-xs">${b.tipo === 'PISO' ? `${b.codigo}-01-01` : `${b.codigo}-01-01-01`}</td><td class="px-4 py-3 text-right font-bold">${total}</td><td class="px-4 py-3 text-center"><button onclick="eliminarBodega('${b.codigo}')" class="text-red-500 text-xs font-semibold">Eliminar</button></td></tr>`;
+      }).join('');
+
+      const selFil = document.getElementById('fil-config-bodega');
+      const actualFil = selFil.value;
+      selFil.innerHTML = `<option value="TODAS">Todas las Bodegas</option>` + db.bodegas.map(b => `<option value="${b.codigo}">${b.codigo} - ${b.nombre} (${b.tipo})</option>`).join('');
+      if (actualFil && [...selFil.options].some(o => o.value === actualFil)) selFil.value = actualFil;
+
+      const selDir = document.getElementById('ubi-dir-bodega');
+      const actualDir = selDir.value;
+      selDir.innerHTML = db.bodegas.length === 0 ? `<option value="">-- Crea una bodega arriba --</option>` : db.bodegas.map(b => `<option value="${b.codigo}">${b.codigo} - ${b.nombre} (${b.tipo})</option>`).join('');
+      if (actualDir && [...selDir.options].some(o => o.value === actualDir)) selDir.value = actualDir;
+      actualizarFormUbiDirecta(); renderTablaUbicacionesConfig();
+    }
+
+    function renderTablaUbicacionesConfig() {
+      const fBod = document.getElementById('fil-config-bodega').value;
+      const lista = db.ubicaciones.filter(u => fBod === 'TODAS' || u.bodega === fBod);
+      document.getElementById('tabla-ubicaciones-config').innerHTML = lista.length === 0
+        ? '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">No hay ubicaciones registradas.</td></tr>'
+        : lista.map(u => `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-mono font-bold text-slate-800">${u.id}</td><td class="px-4 py-2">${u.bodega}</td><td class="px-4 py-2">${u.tipo}</td><td class="px-4 py-2">${u.tipo === 'PISO' ? 'Pasillo ' : 'Rack '}${u.eje1}</td><td class="px-4 py-2">Ubi ${u.eje2}</td><td class="px-4 py-2">${u.altura ? 'Nivel ' + u.altura : '-'}</td><td class="px-4 py-2 text-center"><button onclick="eliminarUbicacion('${u.id}')" class="text-red-500 font-semibold">Eliminar</button></td></tr>`).join('');
+    }
+
+    // =========================================================
+    // PRODUCTOS, ALMACÉN (ESTADOS), CLIENTES, TRANSPORTES
+    // =========================================================
+    function calcularM3(prefijo) {
+      const a = parseFloat(document.getElementById(`${prefijo}-alto`).value) || 0;
+      const b = parseFloat(document.getElementById(`${prefijo}-ancho`).value) || 0;
+      const c = parseFloat(document.getElementById(`${prefijo}-largo`).value) || 0;
+      document.getElementById(`${prefijo}-m3`).value = ((a * b * c) / 1000000).toFixed(6);
+    }
+
+    function guardarProducto(e) {
+      e.preventDefault();
+      const codigo = document.getElementById('prod-codigo').value.trim().toUpperCase();
+      if (db.productos.some(p => p.codigo === codigo)) return mostrarToast('Ya existe un producto con ese Código.', 'error');
+      db.productos.push({
+        id: 'p' + Date.now(), codigo,
+        cod_adic: document.getElementById('prod-cod-adic').value.trim(),
+        descripcion: document.getElementById('prod-descripcion').value.trim(),
+        um: document.getElementById('prod-um').value,
+        barra: document.getElementById('prod-barra').value.trim(),
+        familia: document.getElementById('prod-familia').value.trim(),
+        huella_unidad: { alto: +document.getElementById('hu-alto').value || 0, ancho: +document.getElementById('hu-ancho').value || 0, largo: +document.getElementById('hu-largo').value || 0, peso: +document.getElementById('hu-peso').value || 0, m3: +document.getElementById('hu-m3').value || 0 },
+        huella_caja: { alto: +document.getElementById('hc-alto').value || 0, ancho: +document.getElementById('hc-ancho').value || 0, largo: +document.getElementById('hc-largo').value || 0, peso: +document.getElementById('hc-peso').value || 0, m3: +document.getElementById('hc-m3').value || 0, und: +document.getElementById('hc-und').value || 1 }
+      });
+      guardarDB(); e.target.reset(); calcularM3('hu'); calcularM3('hc'); renderMaestros();
+      mostrarToast(`Producto ${codigo} guardado.`);
+    }
+
+    function guardarAlmacen(e) {
+      e.preventDefault();
+      db.almacenes.push({ id: String(Date.now()), codigo: document.getElementById('alm-codigo').value.trim().toUpperCase(), nombre: document.getElementById('alm-nombre').value.trim(), permite_despacho: document.getElementById('alm-despacho').value === 'true' });
+      guardarDB(); e.target.reset(); renderMaestros(); mostrarToast('Estado de almacén agregado.');
+    }
+
+    function guardarCliente(e) {
+      e.preventDefault();
+      db.clientes.push({ id: String(Date.now()), ruc: document.getElementById('cli-ruc').value.trim(), nombre: document.getElementById('cli-nombre').value.trim() });
+      guardarDB(); e.target.reset(); renderMaestros(); mostrarToast('Cliente agregado.');
+    }
+
+    function guardarTransporte(e) {
+      e.preventDefault();
+      db.transportes.push({ id: String(Date.now()), placa: document.getElementById('tra-placa').value.trim().toUpperCase(), tipo: document.getElementById('tra-tipo').value.trim() });
+      guardarDB(); e.target.reset(); renderMaestros(); mostrarToast('Unidad de transporte agregada.');
+    }
+
+    function renderMaestros() {
+      document.getElementById('count-productos').textContent = `${db.productos.length} SKUs`;
+      document.getElementById('tabla-productos').innerHTML = db.productos.map(p => `<tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold text-slate-900">${p.codigo}</td><td class="px-4 py-3 text-slate-600">${p.cod_adic || '-'}</td><td class="px-4 py-3 font-medium text-slate-800">${p.descripcion}</td><td class="px-4 py-3"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-semibold">${p.um}</span></td><td class="px-4 py-3 text-xs font-mono text-slate-500">${p.barra || '-'}</td><td class="px-4 py-3 text-slate-600">${p.familia || '-'}</td><td class="px-4 py-3 text-xs">${p.huella_unidad.m3.toFixed(6)} m³ / ${p.huella_unidad.peso} kg</td><td class="px-4 py-3 text-xs">${p.huella_caja.m3.toFixed(6)} m³ / ${p.huella_caja.peso} kg (${p.huella_caja.und} u)</td></tr>`).join('');
+      document.getElementById('tabla-almacenes').innerHTML = db.almacenes.map(a => `<tr><td class="px-4 py-3 font-bold">${a.codigo}</td><td class="px-4 py-3">${a.nombre}</td><td class="px-4 py-3">${a.permite_despacho ? '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-semibold">Sí</span>' : '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-xs font-semibold">No</span>'}</td></tr>`).join('');
+      document.getElementById('tabla-clientes').innerHTML = db.clientes.map(c => `<tr><td class="px-4 py-3 font-mono text-xs">${c.ruc || '-'}</td><td class="px-4 py-3 font-medium">${c.nombre}</td></tr>`).join('');
+      document.getElementById('tabla-transportes').innerHTML = db.transportes.map(t => `<tr><td class="px-4 py-3 font-bold">${t.placa}</td><td class="px-4 py-3">${t.tipo}</td></tr>`).join('');
+    }
+
+    // =========================================================
+    // RECEPCIÓN
+    // =========================================================
+    function cargarSelectsRecepcion() {
+      const hoy = obtenerFechaHoy();
+      const inputFecha = document.getElementById('rec-fecha');
+      inputFecha.min = hoy;
+      if (!inputFecha.value || inputFecha.value < hoy) inputFecha.value = hoy;
+      document.getElementById('rec-orden-preview').textContent = `REC-${String(db.correlativoOrden).padStart(6, '0')}`;
+      document.getElementById('rec-transporte').innerHTML = db.transportes.map(t => `<option value="${t.placa} (${t.tipo})">${t.placa} - ${t.tipo}</option>`).join('');
+      document.getElementById('rec-cliente').innerHTML = db.clientes.map(c => `<option value="${c.nombre}">${c.nombre}</option>`).join('');
+      document.getElementById('rec-almacen').innerHTML = db.almacenes.map(a => `<option value="${a.nombre}">${a.codigo} - ${a.nombre}</option>`).join('');
+      document.getElementById('det-producto').innerHTML = db.productos.map(p => `<option value="${p.id}">${p.codigo} | ${p.cod_adic || '-'} | ${p.descripcion}</option>`).join('');
+      document.getElementById('det-ubicacion').innerHTML = db.ubicaciones.length === 0 ? `<option value="">-- Crea ubicaciones en Configuración --</option>` : db.ubicaciones.map(u => `<option value="${u.id}">${u.id} (${u.tipo})</option>`).join('');
+      seleccionarProductoDetalle(); renderDetalleTemp();
+    }
+
+    function seleccionarProductoDetalle() {
+      const prod = db.productos.find(p => p.id === document.getElementById('det-producto').value);
+      if (prod) document.getElementById('det-um').value = prod.um === 'CAJA' ? 'CAJA' : 'UND';
+    }
+
+    function agregarLineaDetalle() {
+      const prod = db.productos.find(p => p.id === document.getElementById('det-producto').value);
+      const ubicacion_id = document.getElementById('det-ubicacion').value;
+      const um = document.getElementById('det-um').value;
+      const cantidad = parseFloat(document.getElementById('det-cantidad').value);
+      if (!prod) return mostrarToast('Registra un producto en Configuración.', 'error');
+      if (!ubicacion_id || !db.ubicaciones.some(u => u.id === ubicacion_id)) return mostrarToast('Selecciona una ubicación válida.', 'error');
+      if (!cantidad || cantidad <= 0) return mostrarToast('Ingresa una cantidad mayor a 0.', 'error');
+      detalleTemp.push({ codigo: prod.codigo, cod_adic: prod.cod_adic, descripcion: prod.descripcion, ubicacion_id, um, cantidad });
+      document.getElementById('det-cantidad').value = ''; renderDetalleTemp();
+    }
+
+    function quitarLineaDetalle(idx) { detalleTemp.splice(idx, 1); renderDetalleTemp(); }
+
+    function renderDetalleTemp() {
+      const tbody = document.getElementById('tabla-detalle-temp');
+      tbody.innerHTML = detalleTemp.length === 0
+        ? '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400 text-xs">Aún no hay productos agregados al detalle.</td></tr>'
+        : detalleTemp.map((d, i) => `<tr><td class="px-4 py-2.5 font-bold">${d.codigo}</td><td class="px-4 py-2.5 text-slate-600">${d.cod_adic || '-'}</td><td class="px-4 py-2.5 font-medium">${d.descripcion}</td><td class="px-4 py-2.5 font-mono text-xs font-bold text-sky-700">${d.ubicacion_id}</td><td class="px-4 py-2.5">${d.um}</td><td class="px-4 py-2.5 text-right font-bold text-emerald-700">${d.cantidad}</td><td class="px-4 py-2.5 text-center"><button onclick="quitarLineaDetalle(${i})" class="text-red-500 text-xs font-bold">✕</button></td></tr>`).join('');
+    }
+
+    function confirmarRecepcion() {
+      const guia = document.getElementById('rec-guia').value.trim();
+      const fecha = document.getElementById('rec-fecha').value;
+      if (!guia) return mostrarToast('Ingresa el número de Guía en "Registros".', 'error');
+      if (fecha < obtenerFechaHoy()) return mostrarToast('No se permite una fecha anterior al día de hoy.', 'error');
+      if (detalleTemp.length === 0) return mostrarToast('Agrega al menos un producto en el detalle.', 'error');
+
+      const ordenStr = `REC-${String(db.correlativoOrden).padStart(6, '0')}`;
+      const almacen = document.getElementById('rec-almacen').value;
+      const obs = document.getElementById('rec-obs').value.trim();
+
+      detalleTemp.forEach(item => {
+        db.kardex.unshift({ id: 'k' + Date.now() + Math.random(), fecha, orden: ordenStr, guia, ubicacion_id: item.ubicacion_id, codigo: item.codigo, cod_adic: item.cod_adic, descripcion: item.descripcion, um: item.um, almacen, cantidad: item.cantidad, observaciones: obs });
+        const ex = db.inventario.find(inv => inv.ubicacion_id === item.ubicacion_id && inv.codigo === item.codigo && inv.um === item.um && inv.almacen_estado === almacen);
+        if (ex) ex.cantidad += item.cantidad;
+        else db.inventario.push({ ubicacion_id: item.ubicacion_id, codigo: item.codigo, cod_adic: item.cod_adic, descripcion: item.descripcion, um: item.um, almacen_estado: almacen, cantidad: item.cantidad });
+        const ubiObj = db.ubicaciones.find(u => u.id === item.ubicacion_id);
+        if (ubiObj) ubiObj.movimientos = (ubiObj.movimientos || 0) + 1;
+      });
+
+      db.correlativoOrden += 1; detalleTemp = [];
+      document.getElementById('rec-guia').value = ''; document.getElementById('rec-obs').value = '';
+      guardarDB(); cargarSelectsRecepcion();
+      mostrarToast(`Ingreso ${ordenStr} registrado en Kardex y Ubicaciones.`);
+    }
+
+    // =========================================================
+    // KARDEX, STOCK Y MAPA DE CALOR
+    // =========================================================
+    function cambiarModoCalendario(modo) {
+      modoCalendario = modo;
+      document.querySelectorAll('.cal-btn').forEach(b => { b.classList.remove('bg-sky-600', 'text-white'); b.classList.add('bg-white', 'text-slate-600'); });
+      document.getElementById(`cal-btn-${modo}`).classList.add('bg-sky-600', 'text-white');
+      document.getElementById(`cal-btn-${modo}`).classList.remove('bg-white', 'text-slate-600');
+      document.getElementById('fil-fecha-dia').classList.toggle('hidden', modo !== 'DIA');
+      document.getElementById('fil-fecha-mes').classList.toggle('hidden', modo !== 'MES');
+      document.getElementById('fil-fecha-anio').classList.toggle('hidden', modo !== 'ANIO');
+      renderKardex();
+    }
+
+    function renderKardex() {
+      const fCod = document.getElementById('fil-codigo').value.trim().toLowerCase();
+      const fAdic = document.getElementById('fil-cod-adic').value.trim().toLowerCase();
+      const fDesc = document.getElementById('fil-descripcion').value.trim().toLowerCase();
+      const fCant = document.getElementById('fil-cantidad').value.trim();
+      const fDia = document.getElementById('fil-fecha-dia').value;
+      const fMes = document.getElementById('fil-fecha-mes').value;
+      const fAnio = document.getElementById('fil-fecha-anio').value.trim();
+
+      const filtrados = db.kardex.filter(k => {
+        if (modoCalendario === 'DIA' && fDia && k.fecha !== fDia) return false;
+        if (modoCalendario === 'MES' && fMes && !k.fecha.startsWith(fMes)) return false;
+        if (modoCalendario === 'ANIO' && fAnio && !k.fecha.startsWith(fAnio)) return false;
+        if (fCod && !k.codigo.toLowerCase().includes(fCod)) return false;
+        if (fAdic && !(k.cod_adic || '').toLowerCase().includes(fAdic)) return false;
+        if (fDesc && !(k.descripcion || '').toLowerCase().includes(fDesc)) return false;
+        if (fCant !== '' && Number(k.cantidad) !== Number(fCant)) return false;
+        return true;
+      });
+
+      document.getElementById('tabla-kardex').innerHTML = filtrados.length === 0
+        ? '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400 text-xs">No hay movimientos en el Kardex con los filtros seleccionados.</td></tr>'
+        : filtrados.map(k => `<tr class="hover:bg-slate-50"><td class="px-4 py-3 font-mono text-xs">${k.fecha}</td><td class="px-4 py-3"><div class="font-bold text-sky-700 text-xs">${k.orden}</div><div class="text-[11px] text-slate-500">Guía: ${k.guia}</div></td><td class="px-4 py-3 font-mono text-xs font-bold text-sky-700">${k.ubicacion_id || '-'}</td><td class="px-4 py-3 font-bold">${k.codigo}</td><td class="px-4 py-3 text-slate-600">${k.cod_adic || '-'}</td><td class="px-4 py-3 font-medium text-slate-800">${k.descripcion}</td><td class="px-4 py-3">${k.um}</td><td class="px-4 py-3"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-semibold">${k.almacen}</span></td><td class="px-4 py-3 text-right font-bold text-emerald-700">+${k.cantidad}</td><td class="px-4 py-3 text-xs text-slate-500">${k.observaciones || '-'}</td></tr>`).join('');
+    }
+
+    function cargarVistaInventario() {
+      document.getElementById('fil-inv-bodega').innerHTML = `<option value="TODAS">Todas las Bodegas</option>` + db.bodegas.map(b => `<option value="${b.codigo}">${b.codigo} - ${b.nombre} (${b.tipo})</option>`).join('');
+      renderInventarioUbicaciones();
+    }
+
+    function renderInventarioUbicaciones() {
+      const fBod = document.getElementById('fil-inv-bodega').value;
+      const fEst = document.getElementById('fil-inv-estado').value;
+      const q = document.getElementById('fil-inv-buscar').value.trim().toLowerCase();
+      const filas = [];
+      db.ubicaciones.filter(u => fBod === 'TODAS' || u.bodega === fBod).forEach(u => {
+        const items = db.inventario.filter(i => i.ubicacion_id === u.id && i.cantidad > 0);
+        if (items.length === 0) {
+          if (fEst === 'OCUPADAS' || (q && !u.id.toLowerCase().includes(q))) return;
+          filas.push(`<tr class="text-slate-400"><td class="px-4 py-2.5 font-mono font-bold text-slate-600">${u.id}</td><td class="px-4 py-2.5 text-xs">${u.bodega} (${u.tipo})</td><td colspan="5" class="px-4 py-2.5 text-xs italic">Ubicación vacía disponible</td><td class="px-4 py-2.5 text-right font-mono">0</td></tr>`);
+        } else {
+          if (fEst === 'VACIAS') return;
+          items.forEach(it => {
+            if (q && !`${u.id} ${it.codigo} ${it.cod_adic || ''} ${it.descripcion}`.toLowerCase().includes(q)) return;
+            filas.push(`<tr class="hover:bg-slate-50"><td class="px-4 py-2.5 font-mono font-bold text-sky-700">${u.id}</td><td class="px-4 py-2.5 text-xs">${u.bodega} (${u.tipo})</td><td class="px-4 py-2.5 font-bold text-slate-900">${it.codigo}</td><td class="px-4 py-2.5 text-slate-600">${it.cod_adic || '-'}</td><td class="px-4 py-2.5 font-medium">${it.descripcion}</td><td class="px-4 py-2.5">${it.um}</td><td class="px-4 py-2.5"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs font-semibold">${it.almacen_estado}</span></td><td class="px-4 py-2.5 text-right font-bold text-emerald-700">${it.cantidad}</td></tr>`);
+          });
+        }
+      });
+      document.getElementById('tabla-inventario-ubicaciones').innerHTML = filas.length ? filas.join('') : '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-xs">No se encontraron ubicaciones con esos filtros.</td></tr>';
+    }
+
+    function cargarVistaMapa() {
+      const sel = document.getElementById('mapa-bodega');
+      const actual = sel.value;
+      sel.innerHTML = db.bodegas.map(b => `<option value="${b.codigo}">${b.codigo} - ${b.nombre} (${b.tipo})</option>`).join('');
+      if (actual && [...sel.options].some(o => o.value === actual)) sel.value = actual;
+      renderMapaCalor();
+    }
+
+    function obtenerColorCalor(valor, maxValor) {
+      if (!valor || valor <= 0) return 'bg-slate-100 border-slate-300 text-slate-500 hover:border-sky-400';
+      const r = maxValor > 0 ? valor / maxValor : 0;
+      if (r <= 0.25) return 'bg-sky-200 border-sky-400 text-sky-900 hover:ring-2 hover:ring-sky-500';
+      if (r <= 0.55) return 'bg-amber-300 border-amber-500 text-amber-950 hover:ring-2 hover:ring-amber-600';
+      if (r <= 0.80) return 'bg-orange-400 border-orange-600 text-white hover:ring-2 hover:ring-orange-700';
+      return 'bg-red-500 border-red-700 text-white hover:ring-2 hover:ring-red-800';
+    }
+
+    function renderMapaCalor() {
+      const bodCod = document.getElementById('mapa-bodega').value;
+      const criterio = document.getElementById('mapa-criterio').value;
+      const bodega = db.bodegas.find(b => b.codigo === bodCod);
+      const cont = document.getElementById('contenedor-mapa-calor');
+      if (!bodega) { cont.innerHTML = '<div class="saas-card p-6 text-center text-slate-400 text-sm">Crea una bodega en Configuración → Ubicaciones.</div>'; return; }
+      const ubis = db.ubicaciones.filter(u => u.bodega === bodCod);
+      if (ubis.length === 0) { cont.innerHTML = '<div class="saas-card p-6 text-center text-slate-400 text-sm">Esta bodega no tiene ubicaciones activas.</div>'; return; }
+
+      const valores = {}; let maxVal = 0;
+      ubis.forEach(u => {
+        const stockTotal = db.inventario.filter(i => i.ubicacion_id === u.id).reduce((acc, i) => acc + i.cantidad, 0);
+        const val = criterio === 'STOCK' ? stockTotal : (u.movimientos || 0);
+        valores[u.id] = { val, stockTotal, movs: u.movimientos || 0 };
+        if (val > maxVal) maxVal = val;
+      });
+
+      const grupos = {};
+      ubis.forEach(u => { if (!grupos[u.eje1]) grupos[u.eje1] = []; grupos[u.eje1].push(u); });
+
+      cont.innerHTML = Object.keys(grupos).sort().map(eje1 => {
+        const lista = grupos[eje1];
+        if (bodega.tipo === 'PISO') {
+          const celdas = lista.sort((a, b) => a.eje2.localeCompare(b.eje2)).map(u => {
+            const m = valores[u.id];
+            return `<button onclick="verDetalleUbicacion('${u.id}')" class="p-3 rounded-xl border text-left transition cursor-pointer ${obtenerColorCalor(m.val, maxVal)}"><div class="font-mono text-xs font-bold">${u.id}</div><div class="text-[11px] mt-1 font-semibold">${criterio === 'STOCK' ? `Stock: ${m.stockTotal}` : `Movs: ${m.movs}`}</div></button>`;
+          }).join('');
+          return `<div class="saas-card p-4"><div class="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center justify-between"><span>Pasillo ${eje1} (Piso)</span><span>${lista.length} ubicaciones</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${celdas}</div></div>`;
+        } else {
+          const alturas = [...new Set(lista.map(u => u.altura))].sort().reverse();
+          const posiciones = [...new Set(lista.map(u => u.eje2))].sort();
+          const filasRack = alturas.map(alt => {
+            const cols = posiciones.map(pos => {
+              const u = lista.find(x => x.eje2 === pos && x.altura === alt);
+              if (!u) return `<div class="p-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center text-[10px] text-slate-300 flex items-center justify-center">—</div>`;
+              const m = valores[u.id];
+              return `<button onclick="verDetalleUbicacion('${u.id}')" class="p-2.5 rounded-xl border text-left transition cursor-pointer ${obtenerColorCalor(m.val, maxVal)}"><div class="font-mono text-[11px] font-bold truncate">${u.id}</div><div class="text-[11px] mt-0.5 font-semibold">${criterio === 'STOCK' ? `Stk: ${m.stockTotal}` : `Mov: ${m.movs}`}</div></button>`;
+            }).join('');
+            return `<div class="flex items-center gap-2"><span class="text-[11px] font-bold text-slate-400 w-10 shrink-0">Niv ${alt}</span><div class="flex-1 grid gap-2" style="grid-template-columns: repeat(${posiciones.length}, minmax(0, 1fr));">${cols}</div></div>`;
+          }).join('');
+          return `<div class="saas-card p-4 space-y-2"><div class="text-xs font-bold uppercase text-slate-500 pb-1.5 border-b flex items-center justify-between"><span>Rack ${eje1} (${bodega.codigo})</span><span>${lista.length} ubicaciones activas</span></div><div class="space-y-2 pt-1">${filasRack}</div></div>`;
+        }
+      }).join('');
+    }
+
+    function verDetalleUbicacion(ubiId) {
+      const u = db.ubicaciones.find(x => x.id === ubiId);
+      if (!u) return;
+      const items = db.inventario.filter(i => i.ubicacion_id === ubiId && i.cantidad > 0);
+      const contenidoItems = items.length === 0
+        ? '<p class="text-xs text-slate-400 italic py-4 text-center">Ubicación vacía sin mercadería asignada.</p>'
+        : items.map(it => `<div class="p-3 rounded-xl bg-slate-50 border space-y-1"><div class="flex items-center justify-between"><span class="font-bold text-xs text-slate-900">${it.codigo} ${it.cod_adic ? `<span class="text-slate-500 font-normal">(${it.cod_adic})</span>` : ''}</span><span class="font-bold text-xs text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">${it.cantidad} ${it.um}</span></div><div class="text-xs font-medium text-slate-700">${it.descripcion}</div><div class="text-[11px] text-slate-500">Estado: ${it.almacen_estado}</div></div>`).join('');
+
+      document.getElementById('panel-detalle-ubicacion').innerHTML = `
+        <div class="border-b pb-3 mb-3 flex items-center justify-between">
+          <div><div class="text-[11px] uppercase font-bold text-slate-400">Detalle de Ubicación</div><div class="font-mono text-lg font-bold text-sky-700">${u.id}</div></div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700">${u.tipo}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mb-4 text-xs">
+          <div class="bg-slate-50 p-2.5 rounded-xl border"><span class="text-slate-500 block">Bodega</span><strong>${u.bodega}</strong></div>
+          <div class="bg-slate-50 p-2.5 rounded-xl border"><span class="text-slate-500 block">Rotación (Movs)</span><strong>${u.movimientos || 0}</strong></div>
+        </div>
+        <div class="text-xs font-bold text-slate-600 uppercase mb-2">Mercadería Alojada (${items.length})</div>
+        <div class="space-y-2 max-h-80 overflow-y-auto">${contenidoItems}</div>
+      `;
+    }
+
+    function refrescarTodo() {
+      renderDashboard(); renderMaestros(); renderBodegasYUbicacionesConfig();
+      renderUsuarios(); cargarSelectsRecepcion(); renderKardex();
+      cargarVistaInventario(); cargarVistaMapa();
+    }
+
+    // Reloj en vivo de la barra inferior
+    setInterval(() => {
+      const el = document.getElementById('status-reloj');
+      if (el) el.textContent = new Date().toLocaleTimeString('es-PE', { hour12: false });
+    }, 1000);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const hoy = obtenerFechaHoy();
+      document.getElementById('fil-fecha-dia').value = hoy;
+      document.getElementById('fil-fecha-mes').value = hoy.slice(0, 7);
+      document.getElementById('fil-fecha-anio').value = hoy.slice(0, 4);
+      cambiarTipoBodega(); cambiarModoCalendario('TODOS'); lucide.createIcons();
+
+      const sesionGuardada = sessionStorage.getItem(SESSION_KEY);
+      if (sesionGuardada) mostrarApp(JSON.parse(sesionGuardada));
+    });
+  </script>
+</body>
+</html>

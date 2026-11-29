@@ -1,0 +1,738 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // PILLAR 1: GLOBAL DEFAULT-DENY CATCH-ALL
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // PHASE 3: HARDENED GLOBAL PRIMITIVES
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'richardcervantes01@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isActiveMember() {
+      return isAdmin()
+        || (
+          isVerifiedUser()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activo == true
+        );
+    }
+
+    function isSupervisorOrAdmin() {
+      return isAdmin()
+        || (
+          isVerifiedUser()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activo == true
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol in ['Administrador', 'Supervisor']
+        );
+    }
+
+    // =========================================================================
+    // PILLAR 2: ENTITY VALIDATION BLUEPRINTS (NO existing()/diff() INSIDE)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['id', 'nombre', 'usuario', 'rol', 'activo', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nombre', 'usuario', 'rol', 'activo', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.id == userId
+        && isValidId(data.id)
+        && isValidStr(data.nombre, 1, 120)
+        && isValidStr(data.usuario, 1, 80)
+        && data.rol in ['Administrador', 'Supervisor', 'Operador']
+        && data.activo is bool
+        && data.workspaceId == 'wms-principal'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['userId', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'email', 'updatedAt'])
+        && data.userId == userId
+        && isValidId(data.userId)
+        && isValidStr(data.email, 3, 180)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data, userId) {
+      return data.keys().hasAll(['userId', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'grantedBy', 'createdAt'])
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.grantedBy == request.auth.uid
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCounters(data) {
+      return data.keys().hasAll([
+          'correlativoRecepcion',
+          'correlativoPedido',
+          'correlativoDespacho',
+          'correlativoTraslado',
+          'correlativoInventario',
+          'seeded',
+          'workspaceId',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'correlativoRecepcion',
+          'correlativoPedido',
+          'correlativoDespacho',
+          'correlativoTraslado',
+          'correlativoInventario',
+          'seeded',
+          'workspaceId',
+          'updatedAt'
+        ])
+        && data.correlativoRecepcion is int && data.correlativoRecepcion >= 1
+        && data.correlativoPedido is int && data.correlativoPedido >= 1
+        && data.correlativoDespacho is int && data.correlativoDespacho >= 1
+        && data.correlativoTraslado is int && data.correlativoTraslado >= 1
+        && data.correlativoInventario is int && data.correlativoInventario >= 1
+        && data.seeded is bool
+        && data.workspaceId == 'wms-principal'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlmacenEstado(data, docId) {
+      return data.keys().hasAll(['id', 'codigo', 'nombre', 'permite_despacho', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['id', 'codigo', 'nombre', 'permite_despacho', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidStr(data.codigo, 1, 32)
+        && isValidStr(data.nombre, 1, 100)
+        && data.permite_despacho is bool
+        && data.workspaceId == 'wms-principal'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCliente(data, docId) {
+      return data.keys().hasAll(['id', 'ruc', 'nombre', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ruc', 'nombre', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidStr(data.ruc, 0, 32)
+        && isValidStr(data.nombre, 1, 140)
+        && data.workspaceId == 'wms-principal'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTransporte(data, docId) {
+      return data.keys().hasAll(['id', 'placa', 'tipo', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['id', 'placa', 'tipo', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidStr(data.placa, 1, 24)
+        && isValidStr(data.tipo, 1, 80)
+        && data.workspaceId == 'wms-principal'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBodega(data, docId) {
+      return data.keys().hasAll(['codigo', 'nombre', 'tipo', 'eje1', 'eje2', 'altura', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['codigo', 'nombre', 'tipo', 'eje1', 'eje2', 'altura', 'workspaceId', 'createdBy', 'createdAt'])
+        && data.codigo == docId
+        && isValidId(data.codigo)
+        && isValidStr(data.nombre, 1, 120)
+        && data.tipo in ['RACKS', 'PISO']
+        && data.eje1 is int && data.eje1 >= 1 && data.eje1 <= 100
+        && data.eje2 is int && data.eje2 >= 1 && data.eje2 <= 100
+        && data.altura is int && data.altura >= 0 && data.altura <= 30
+        && data.workspaceId == 'wms-principal'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUbicacion(data, docId) {
+      return data.keys().hasAll(['id', 'bodega', 'tipo', 'eje1', 'eje2', 'altura', 'nivel', 'bloqueada', 'movimientos', 'workspaceId', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'bodega', 'tipo', 'eje1', 'eje2', 'altura', 'nivel', 'bloqueada', 'movimientos', 'workspaceId', 'updatedAt'])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidId(data.bodega)
+        && data.tipo in ['RACKS', 'PISO']
+        && isValidStr(data.eje1, 1, 16)
+        && isValidStr(data.eje2, 1, 16)
+        && (data.altura == null || isValidStr(data.altura, 1, 16))
+        && data.nivel in ['BAJO', 'ALTO']
+        && data.bloqueada is bool
+        && data.movimientos is int && data.movimientos >= 0
+        && data.workspaceId == 'wms-principal'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHuellaUnidad(h) {
+      return h is map
+        && h.keys().hasAll(['alto', 'ancho', 'largo', 'peso', 'm3'])
+        && h.keys().hasOnly(['alto', 'ancho', 'largo', 'peso', 'm3'])
+        && isNonNegNumber(h.alto)
+        && isNonNegNumber(h.ancho)
+        && isNonNegNumber(h.largo)
+        && isNonNegNumber(h.peso)
+        && isNonNegNumber(h.m3);
+    }
+
+    function isValidHuellaCaja(h) {
+      return h is map
+        && h.keys().hasAll(['alto', 'ancho', 'largo', 'peso', 'm3', 'und'])
+        && h.keys().hasOnly(['alto', 'ancho', 'largo', 'peso', 'm3', 'und'])
+        && isNonNegNumber(h.alto)
+        && isNonNegNumber(h.ancho)
+        && isNonNegNumber(h.largo)
+        && isNonNegNumber(h.peso)
+        && isNonNegNumber(h.m3)
+        && h.und is int && h.und >= 1;
+    }
+
+    function isValidProducto(data, docId) {
+      return data.keys().hasAll(['id', 'codigo', 'cod_adic', 'descripcion', 'um', 'barra', 'familia', 'huella_unidad', 'huella_caja', 'workspaceId', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'codigo', 'cod_adic', 'descripcion', 'um', 'barra', 'familia', 'huella_unidad', 'huella_caja', 'workspaceId', 'updatedAt'])
+        && data.codigo == docId
+        && isValidId(data.id)
+        && isValidId(data.codigo)
+        && isValidStr(data.cod_adic, 0, 64)
+        && isValidStr(data.descripcion, 1, 180)
+        && data.um in ['UND', 'CAJA', 'PAQ', 'KG', 'LT']
+        && isValidStr(data.barra, 0, 64)
+        && isValidStr(data.familia, 0, 80)
+        && isValidHuellaUnidad(data.huella_unidad)
+        && isValidHuellaCaja(data.huella_caja)
+        && data.workspaceId == 'wms-principal'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventarioItem(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ubicacion_id', 'cliente_id', 'cliente_nombre', 'codigo', 'cod_adic',
+          'descripcion', 'um', 'almacen_estado', 'cantidad', 'volumen_unitario',
+          'volumen_total', 'workspaceId', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ubicacion_id', 'cliente_id', 'cliente_nombre', 'codigo', 'cod_adic',
+          'descripcion', 'um', 'almacen_estado', 'cantidad', 'volumen_unitario',
+          'volumen_total', 'workspaceId', 'updatedBy', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidId(data.ubicacion_id)
+        && isValidId(data.cliente_id)
+        && isValidStr(data.cliente_nombre, 1, 140)
+        && isValidStr(data.codigo, 1, 64)
+        && isValidStr(data.cod_adic, 0, 64)
+        && isValidStr(data.descripcion, 1, 180)
+        && isValidStr(data.um, 1, 16)
+        && isValidStr(data.almacen_estado, 1, 80)
+        && isNonNegNumber(data.cantidad)
+        && isNonNegNumber(data.volumen_unitario)
+        && isNonNegNumber(data.volumen_total)
+        && data.workspaceId == 'wms-principal'
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKardexMovimiento(data, docId) {
+      return data.keys().hasAll([
+          'id', 'fecha', 'tipo_movimiento', 'orden', 'guia', 'cliente_id',
+          'cliente_nombre', 'transporte', 'ubicacion_id', 'codigo', 'cod_adic',
+          'descripcion', 'um', 'almacen', 'cantidad', 'volumen_unitario',
+          'volumen_total', 'observaciones', 'workspaceId', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'fecha', 'tipo_movimiento', 'orden', 'guia', 'cliente_id',
+          'cliente_nombre', 'transporte', 'ubicacion_id', 'ubicacion_origen', 'codigo', 'cod_adic',
+          'descripcion', 'um', 'almacen', 'cantidad', 'volumen_unitario',
+          'volumen_total', 'observaciones', 'workspaceId', 'createdBy', 'createdAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidStr(data.fecha, 8, 16)
+        && data.tipo_movimiento in ['INGRESO', 'SALIDA', 'TRASLADO']
+        && isValidStr(data.orden, 1, 40)
+        && isValidStr(data.guia, 0, 64)
+        && isValidStr(data.cliente_id, 0, 128)
+        && isValidStr(data.cliente_nombre, 1, 140)
+        && isValidStr(data.transporte, 0, 100)
+        && isValidStr(data.ubicacion_id, 1, 64)
+        && (!('ubicacion_origen' in data) || data.ubicacion_origen == null || isValidStr(data.ubicacion_origen, 0, 64))
+        && isValidStr(data.codigo, 1, 64)
+        && isValidStr(data.cod_adic, 0, 64)
+        && isValidStr(data.descripcion, 1, 180)
+        && isValidStr(data.um, 1, 16)
+        && isValidStr(data.almacen, 1, 80)
+        && isNonNegNumber(data.cantidad)
+        && isNonNegNumber(data.volumen_unitario)
+        && isNonNegNumber(data.volumen_total)
+        && isValidStr(data.observaciones, 0, 300)
+        && data.workspaceId == 'wms-principal'
+        && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPedido(data, docId) {
+      return data.keys().hasAll([
+          'id', 'orden', 'fecha', 'cliente_id', 'cliente_nombre', 'estado',
+          'observaciones', 'items', 'workspaceId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'orden', 'fecha', 'cliente_id', 'cliente_nombre', 'estado',
+          'observaciones', 'items', 'guia_despacho', 'transporte_despacho',
+          'fecha_despacho', 'orden_despacho', 'workspaceId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidStr(data.orden, 1, 40)
+        && isValidStr(data.fecha, 8, 16)
+        && isValidId(data.cliente_id)
+        && isValidStr(data.cliente_nombre, 1, 140)
+        && data.estado in ['PENDIENTE', 'DESPACHADO', 'ANULADO']
+        && isValidStr(data.observaciones, 0, 300)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && (!('guia_despacho' in data) || data.guia_despacho == null || isValidStr(data.guia_despacho, 0, 64))
+        && (!('transporte_despacho' in data) || data.transporte_despacho == null || isValidStr(data.transporte_despacho, 0, 100))
+        && (!('fecha_despacho' in data) || data.fecha_despacho == null || isValidStr(data.fecha_despacho, 0, 16))
+        && (!('orden_despacho' in data) || data.orden_despacho == null || isValidStr(data.orden_despacho, 0, 40))
+        && data.workspaceId == 'wms-principal'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrdenInventario(data, docId) {
+      return data.keys().hasAll([
+          'id', 'codigo', 'fecha', 'tipo', 'nivel_filtro', 'criterios', 'operario_id',
+          'operario_nombre', 'asignado_por', 'asignado_rol', 'estado', 'ajuste_aplicado',
+          'observaciones', 'items', 'workspaceId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'codigo', 'fecha', 'tipo', 'nivel_filtro', 'criterios', 'operario_id',
+          'operario_nombre', 'asignado_por', 'asignado_rol', 'estado', 'ajuste_aplicado',
+          'observaciones', 'items', 'fecha_completado', 'workspaceId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && isValidStr(data.codigo, 1, 40)
+        && isValidStr(data.fecha, 8, 16)
+        && data.tipo in ['UBICACIONES', 'SKU']
+        && data.nivel_filtro in ['BAJO', 'ALTO', 'TODOS']
+        && data.criterios is list && data.criterios.size() >= 1 && data.criterios.size() <= 200 && data.criterios[0] is string
+        && isValidId(data.operario_id)
+        && isValidStr(data.operario_nombre, 1, 120)
+        && isValidStr(data.asignado_por, 1, 120)
+        && data.asignado_rol in ['Administrador', 'Supervisor', 'Operador']
+        && data.estado in ['ASIGNADO', 'EN_PROCESO', 'COMPLETADO', 'ANULADO']
+        && data.ajuste_aplicado is bool
+        && isValidStr(data.observaciones, 0, 300)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 200 && data.items[0] is map
+        && (!('fecha_completado' in data) || data.fecha_completado == null || isValidStr(data.fecha_completado, 0, 16))
+        && data.workspaceId == 'wms-principal'
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // STARTUP CONNECTION CHECK
+    // =========================================================================
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // =========================================================================
+    // RBAC & USER PROFILES (PILLAR 6: PII ISOLATION)
+    // =========================================================================
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminGrant(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isActiveMember());
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Bootstrapped admin or existing admin can create any role
+          isAdmin()
+          // Regular verified user registering themselves can ONLY register as active Operador
+          || (
+            request.auth.uid == userId
+            && incoming().rol == 'Operador'
+            && incoming().activo == true
+          )
+        );
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can update role, active status, name, username
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'usuario', 'rol', 'activo', 'updatedAt']))
+          // Tier 2: Owner can only update their own display name and username (NEVER rol or activo)
+          || (
+            request.auth.uid == userId
+            && incoming().rol == existing().rol
+            && incoming().activo == existing().activo
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'usuario', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+
+      // Isolated PII subcollection (email)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isVerifiedUser()
+          && (request.auth.uid == userId || isAdmin());
+        allow create: if isValidId(userId) && docId == 'info' && isVerifiedUser()
+          && (request.auth.uid == userId || isAdmin())
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && docId == 'info' && isVerifiedUser()
+          && (request.auth.uid == userId || isAdmin())
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // WAREHOUSE COUNTERS (SINGLETON DOC: /meta/counters)
+    // =========================================================================
+    match /meta/{docId} {
+      allow get: if docId == 'counters' && isActiveMember();
+      allow create: if docId == 'counters'
+        && isActiveMember()
+        && isValidCounters(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if docId == 'counters'
+        && isActiveMember()
+        && isValidCounters(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'correlativoRecepcion',
+            'correlativoPedido',
+            'correlativoDespacho',
+            'correlativoTraslado',
+            'correlativoInventario',
+            'seeded',
+            'updatedAt'
+          ])
+        );
+    }
+
+    // =========================================================================
+    // MASTER CATALOGS (ALMACENES, CLIENTES, TRANSPORTES, BODEGAS, UBICACIONES, PRODUCTOS)
+    // =========================================================================
+    match /almacenes/{almacenId} {
+      allow get: if isValidId(almacenId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(almacenId)
+        && isSupervisorOrAdmin()
+        && isValidAlmacenEstado(incoming(), almacenId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(almacenId)
+        && isAdmin()
+        && isValidAlmacenEstado(incoming(), almacenId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'permite_despacho']);
+      allow delete: if isValidId(almacenId) && isAdmin();
+    }
+
+    match /clientes/{clienteId} {
+      allow get: if isValidId(clienteId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(clienteId)
+        && isSupervisorOrAdmin()
+        && isValidCliente(incoming(), clienteId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(clienteId)
+        && isSupervisorOrAdmin()
+        && isValidCliente(incoming(), clienteId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['ruc', 'nombre']);
+      allow delete: if isValidId(clienteId) && isSupervisorOrAdmin();
+    }
+
+    match /transportes/{transporteId} {
+      allow get: if isValidId(transporteId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(transporteId)
+        && isSupervisorOrAdmin()
+        && isValidTransporte(incoming(), transporteId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(transporteId)
+        && isSupervisorOrAdmin()
+        && isValidTransporte(incoming(), transporteId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['placa', 'tipo']);
+      allow delete: if isValidId(transporteId) && isSupervisorOrAdmin();
+    }
+
+    match /bodegas/{bodegaId} {
+      allow get: if isValidId(bodegaId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(bodegaId)
+        && isSupervisorOrAdmin()
+        && isValidBodega(incoming(), bodegaId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(bodegaId)
+        && isAdmin()
+        && isValidBodega(incoming(), bodegaId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'eje1', 'eje2', 'altura']);
+      allow delete: if isValidId(bodegaId) && isSupervisorOrAdmin();
+    }
+
+    match /ubicaciones/{ubicacionId} {
+      allow get: if isValidId(ubicacionId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(ubicacionId)
+        && isSupervisorOrAdmin()
+        && isValidUbicacion(incoming(), ubicacionId)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/bodegas/$(incoming().bodega));
+      allow update: if isValidId(ubicacionId)
+        && isActiveMember()
+        && isValidUbicacion(incoming(), ubicacionId)
+        && incoming().id == existing().id
+        && incoming().bodega == existing().bodega
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin or Supervisor can toggle nivel, bloqueada, or update movimientos
+          (isSupervisorOrAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nivel', 'bloqueada', 'movimientos', 'updatedAt']))
+          // Tier 2: Active Operator can only increment movimientos during warehouse transactions
+          || (incoming().movimientos >= existing().movimientos && incoming().diff(existing()).affectedKeys().hasOnly(['movimientos', 'updatedAt']))
+        );
+      allow delete: if isValidId(ubicacionId) && isSupervisorOrAdmin();
+    }
+
+    match /productos/{productoId} {
+      allow get: if isValidId(productoId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(productoId)
+        && isSupervisorOrAdmin()
+        && isValidProducto(incoming(), productoId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productoId)
+        && isSupervisorOrAdmin()
+        && isValidProducto(incoming(), productoId)
+        && incoming().codigo == existing().codigo
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'cod_adic', 'descripcion', 'um', 'barra', 'familia',
+          'huella_unidad', 'huella_caja', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productoId) && isSupervisorOrAdmin();
+    }
+
+    // =========================================================================
+    // LIVE INVENTORY BALANCES
+    // =========================================================================
+    match /inventario/{inventarioId} {
+      allow get: if isValidId(inventarioId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(inventarioId)
+        && isActiveMember()
+        && isValidInventarioItem(incoming(), inventarioId)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/ubicaciones/$(incoming().ubicacion_id))
+        && existsAfter(/databases/$(database)/documents/clientes/$(incoming().cliente_id));
+      allow update: if isValidId(inventarioId)
+        && isActiveMember()
+        && isValidInventarioItem(incoming(), inventarioId)
+        && incoming().id == existing().id
+        && incoming().ubicacion_id == existing().ubicacion_id
+        && incoming().cliente_id == existing().cliente_id
+        && incoming().codigo == existing().codigo
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'cod_adic', 'descripcion', 'cantidad', 'volumen_unitario',
+            'volumen_total', 'updatedBy', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(inventarioId) && isActiveMember();
+    }
+
+    // =========================================================================
+    // IMMUTABLE KARDEX MOVEMENT LEDGER
+    // =========================================================================
+    match /kardex/{kardexId} {
+      allow get: if isValidId(kardexId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(kardexId)
+        && isActiveMember()
+        && isValidKardexMovimiento(incoming(), kardexId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(kardexId) && isAdmin();
+    }
+
+    // =========================================================================
+    // PEDIDOS (WITH TERMINAL STATE LOCKING)
+    // =========================================================================
+    match /pedidos/{pedidoId} {
+      allow get: if isValidId(pedidoId) && isActiveMember();
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(pedidoId)
+        && isActiveMember()
+        && isValidPedido(incoming(), pedidoId)
+        && incoming().estado == 'PENDIENTE'
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/clientes/$(incoming().cliente_id));
+      allow update: if isValidId(pedidoId)
+        && isActiveMember()
+        && isValidPedido(incoming(), pedidoId)
+        && incoming().id == existing().id
+        && incoming().orden == existing().orden
+        && incoming().cliente_id == existing().cliente_id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Admin override
+          isAdmin()
+          // Action 1: Confirmar Despacho (only from PENDIENTE)
+          || (
+            existing().estado == 'PENDIENTE'
+            && incoming().estado == 'DESPACHADO'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'estado', 'guia_despacho', 'transporte_despacho',
+              'fecha_despacho', 'orden_despacho', 'updatedAt'
+            ])
+          )
+          // Action 2: Anular Pedido (only from PENDIENTE)
+          || (
+            existing().estado == 'PENDIENTE'
+            && incoming().estado == 'ANULADO'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(pedidoId) && isAdmin();
+    }
+
+    // =========================================================================
+    // ORDENES DE INVENTARIO (RBAC TIERS + TERMINAL STATE LOCKING)
+    // =========================================================================
+    match /ordenesInventario/{ordenId} {
+      allow get: if isValidId(ordenId) && isActiveMember()
+        && (isSupervisorOrAdmin() || existing().operario_id == request.auth.uid);
+      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow create: if isValidId(ordenId)
+        && isSupervisorOrAdmin()
+        && isValidOrdenInventario(incoming(), ordenId)
+        && incoming().estado == 'ASIGNADO'
+        && incoming().ajuste_aplicado == false
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ordenId)
+        && isActiveMember()
+        && isValidOrdenInventario(incoming(), ordenId)
+        && incoming().id == existing().id
+        && incoming().codigo == existing().codigo
+        && incoming().tipo == existing().tipo
+        && incoming().nivel_filtro == existing().nivel_filtro
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Admin override
+          isAdmin()
+          // Action 1: Assigned Operator or Supervisor/Admin updates count progress / completes count
+          || (
+            existing().estado in ['ASIGNADO', 'EN_PROCESO']
+            && existing().ajuste_aplicado == false
+            && incoming().estado in ['EN_PROCESO', 'COMPLETADO']
+            && incoming().ajuste_aplicado == false
+            && (existing().operario_id == request.auth.uid || isSupervisorOrAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'estado', 'items', 'fecha_completado', 'updatedAt'
+            ])
+          )
+          // Action 2: Supervisor/Admin applies stock adjustment (only after COMPLETADO)
+          || (
+            isSupervisorOrAdmin()
+            && existing().estado == 'COMPLETADO'
+            && existing().ajuste_aplicado == false
+            && incoming().estado == 'COMPLETADO'
+            && incoming().ajuste_aplicado == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ajuste_aplicado', 'updatedAt'])
+          )
+          // Action 3: Supervisor/Admin annuls an open order
+          || (
+            isSupervisorOrAdmin()
+            && existing().estado in ['ASIGNADO', 'EN_PROCESO']
+            && incoming().estado == 'ANULADO'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(ordenId) && isAdmin();
+    }
+  }
+}

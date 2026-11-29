@@ -1,0 +1,397 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operational profile of an authenticated WMS team member (no PII email stored here).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "usuario": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rol": { "type": "string", "enum": ["Administrador", "Supervisor", "Operador"] },
+        "activo": { "type": "boolean" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nombre", "usuario", "rol", "activo", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for a user, accessible strictly by the owner or an Administrator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit RBAC grant document marking a verified user UID as a WMS Administrator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "grantedBy", "createdAt"]
+    },
+    "WarehouseCounters": {
+      "title": "WarehouseCounters",
+      "description": "Document correlatives and initialization marker for the unified warehouse.",
+      "type": "object",
+      "properties": {
+        "correlativoRecepcion": { "type": "number" },
+        "correlativoPedido": { "type": "number" },
+        "correlativoDespacho": { "type": "number" },
+        "correlativoTraslado": { "type": "number" },
+        "correlativoInventario": { "type": "number" },
+        "seeded": { "type": "boolean" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "correlativoRecepcion",
+        "correlativoPedido",
+        "correlativoDespacho",
+        "correlativoTraslado",
+        "correlativoInventario",
+        "seeded",
+        "workspaceId",
+        "updatedAt"
+      ]
+    },
+    "AlmacenEstado": {
+      "title": "AlmacenEstado",
+      "description": "Warehouse inventory status definition (e.g., Disponible, Cuarentena, Merma).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "permite_despacho": { "type": "boolean" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "codigo", "nombre", "permite_despacho", "workspaceId", "createdBy", "createdAt"]
+    },
+    "Cliente": {
+      "title": "Cliente",
+      "description": "Warehouse client owning stock inside the unified multi-client facility.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ruc": { "type": "string", "maxLength": 32 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ruc", "nombre", "workspaceId", "createdBy", "createdAt"]
+    },
+    "Transporte": {
+      "title": "Transporte",
+      "description": "Registered fleet vehicle for inbound and outbound warehouse operations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "placa": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "tipo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "placa", "tipo", "workspaceId", "createdBy", "createdAt"]
+    },
+    "Bodega": {
+      "title": "Bodega",
+      "description": "Warehouse storage zone (RACKS or PISO layout).",
+      "type": "object",
+      "properties": {
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tipo": { "type": "string", "enum": ["RACKS", "PISO"] },
+        "eje1": { "type": "number" },
+        "eje2": { "type": "number" },
+        "altura": { "type": "number" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codigo", "nombre", "tipo", "eje1", "eje2", "altura", "workspaceId", "createdBy", "createdAt"]
+    },
+    "Ubicacion": {
+      "title": "Ubicacion",
+      "description": "Physical bin/slot location with BAJO/ALTO level classification and lock status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bodega": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tipo": { "type": "string", "enum": ["RACKS", "PISO"] },
+        "eje1": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "eje2": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "altura": { "type": "string", "maxLength": 16 },
+        "nivel": { "type": "string", "enum": ["BAJO", "ALTO"] },
+        "bloqueada": { "type": "boolean" },
+        "movimientos": { "type": "number" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bodega", "tipo", "eje1", "eje2", "nivel", "bloqueada", "movimientos", "workspaceId", "updatedAt"]
+    },
+    "Producto": {
+      "title": "Producto",
+      "description": "Master SKU record with unit and carton volumetric footprint (m3).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cod_adic": { "type": "string", "maxLength": 64 },
+        "descripcion": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "um": { "type": "string", "enum": ["UND", "CAJA", "PAQ", "KG", "LT"] },
+        "barra": { "type": "string", "maxLength": 64 },
+        "familia": { "type": "string", "maxLength": 80 },
+        "huella_unidad": { "type": "object" },
+        "huella_caja": { "type": "object" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "codigo", "cod_adic", "descripcion", "um", "barra", "familia", "huella_unidad", "huella_caja", "workspaceId", "updatedAt"]
+    },
+    "InventarioItem": {
+      "title": "InventarioItem",
+      "description": "Live stock balance per location, client, SKU, UM, and warehouse status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ubicacion_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cliente_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cliente_nombre": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "cod_adic": { "type": "string", "maxLength": 64 },
+        "descripcion": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "um": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "almacen_estado": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cantidad": { "type": "number" },
+        "volumen_unitario": { "type": "number" },
+        "volumen_total": { "type": "number" },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ubicacion_id",
+        "cliente_id",
+        "cliente_nombre",
+        "codigo",
+        "cod_adic",
+        "descripcion",
+        "um",
+        "almacen_estado",
+        "cantidad",
+        "volumen_unitario",
+        "volumen_total",
+        "workspaceId",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "KardexMovimiento": {
+      "title": "KardexMovimiento",
+      "description": "Immutable warehouse movement ledger entry (INGRESO, SALIDA, TRASLADO).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fecha": { "type": "string", "minLength": 8, "maxLength": 16 },
+        "tipo_movimiento": { "type": "string", "enum": ["INGRESO", "SALIDA", "TRASLADO"] },
+        "orden": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "guia": { "type": "string", "maxLength": 64 },
+        "cliente_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cliente_nombre": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "transporte": { "type": "string", "maxLength": 100 },
+        "ubicacion_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ubicacion_origen": { "type": "string", "maxLength": 64 },
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "cod_adic": { "type": "string", "maxLength": 64 },
+        "descripcion": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "um": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "almacen": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cantidad": { "type": "number" },
+        "volumen_unitario": { "type": "number" },
+        "volumen_total": { "type": "number" },
+        "observaciones": { "type": "string", "maxLength": 300 },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "fecha",
+        "tipo_movimiento",
+        "orden",
+        "guia",
+        "cliente_id",
+        "cliente_nombre",
+        "transporte",
+        "ubicacion_id",
+        "codigo",
+        "cod_adic",
+        "descripcion",
+        "um",
+        "almacen",
+        "cantidad",
+        "volumen_unitario",
+        "volumen_total",
+        "observaciones",
+        "workspaceId",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "Pedido": {
+      "title": "Pedido",
+      "description": "Customer picking and dispatch order with bounded picking lines.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orden": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fecha": { "type": "string", "minLength": 8, "maxLength": 16 },
+        "cliente_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cliente_nombre": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "estado": { "type": "string", "enum": ["PENDIENTE", "DESPACHADO", "ANULADO"] },
+        "observaciones": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "guia_despacho": { "type": "string", "maxLength": 64 },
+        "transporte_despacho": { "type": "string", "maxLength": 100 },
+        "fecha_despacho": { "type": "string", "maxLength": 16 },
+        "orden_despacho": { "type": "string", "maxLength": 40 },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "orden",
+        "fecha",
+        "cliente_id",
+        "cliente_nombre",
+        "estado",
+        "observaciones",
+        "items",
+        "workspaceId",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrdenInventario": {
+      "title": "OrdenInventario",
+      "description": "Cycle count order assigned by Supervisor/Admin to an operator for a selected level.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fecha": { "type": "string", "minLength": 8, "maxLength": 16 },
+        "tipo": { "type": "string", "enum": ["UBICACIONES", "SKU"] },
+        "nivel_filtro": { "type": "string", "enum": ["BAJO", "ALTO", "TODOS"] },
+        "criterios": { "type": "array" },
+        "operario_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "operario_nombre": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "asignado_por": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "asignado_rol": { "type": "string", "enum": ["Administrador", "Supervisor", "Operador"] },
+        "estado": { "type": "string", "enum": ["ASIGNADO", "EN_PROCESO", "COMPLETADO", "ANULADO"] },
+        "ajuste_aplicado": { "type": "boolean" },
+        "observaciones": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "fecha_completado": { "type": "string", "maxLength": 16 },
+        "workspaceId": { "type": "string", "enum": ["wms-principal"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "codigo",
+        "fecha",
+        "tipo",
+        "nivel_filtro",
+        "criterios",
+        "operario_id",
+        "operario_nombre",
+        "asignado_por",
+        "asignado_rol",
+        "estado",
+        "ajuste_aplicado",
+        "observaciones",
+        "items",
+        "workspaceId",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Operational staff directory (no PII emails)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated private PII document per user."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Explicit admin RBAC grants."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/WarehouseCounters" },
+      "description": "Correlative counters and warehouse initialization state."
+    },
+    "/almacenes/{almacenId}": {
+      "schema": { "$ref": "#/entities/AlmacenEstado" },
+      "description": "Warehouse inventory status catalog."
+    },
+    "/clientes/{clienteId}": {
+      "schema": { "$ref": "#/entities/Cliente" },
+      "description": "Unified warehouse clients."
+    },
+    "/transportes/{transporteId}": {
+      "schema": { "$ref": "#/entities/Transporte" },
+      "description": "Transport fleet catalog."
+    },
+    "/bodegas/{bodegaId}": {
+      "schema": { "$ref": "#/entities/Bodega" },
+      "description": "Warehouse zones (RACKS and PISO)."
+    },
+    "/ubicaciones/{ubicacionId}": {
+      "schema": { "$ref": "#/entities/Ubicacion" },
+      "description": "Master bin locations with level (BAJO/ALTO) and lock state."
+    },
+    "/productos/{productoId}": {
+      "schema": { "$ref": "#/entities/Producto" },
+      "description": "Master SKU catalog with volumetric footprint."
+    },
+    "/inventario/{inventarioId}": {
+      "schema": { "$ref": "#/entities/InventarioItem" },
+      "description": "Live inventory balances per location, client, SKU, and status."
+    },
+    "/kardex/{kardexId}": {
+      "schema": { "$ref": "#/entities/KardexMovimiento" },
+      "description": "Immutable movement ledger for all inbound, outbound, and transfer events."
+    },
+    "/pedidos/{pedidoId}": {
+      "schema": { "$ref": "#/entities/Pedido" },
+      "description": "Picking and dispatch orders."
+    },
+    "/ordenesInventario/{ordenId}": {
+      "schema": { "$ref": "#/entities/OrdenInventario" },
+      "description": "Cycle count orders assigned to warehouse operators."
+    }
+  }
+}
