@@ -33,6 +33,7 @@ import {
   crearBodegaFirestore,
   crearOrdenInventarioFirestore,
   crearPedidoFirestore,
+  crearUsuarioConAccesoFirestore,
   crearWmsDatabaseVacio,
   eliminarBodegaFirestore,
   eliminarClienteFirestore,
@@ -46,6 +47,7 @@ import {
   registrarRecepcionFirestore,
   sembrarAlmacenSiVacio,
   suscribirWmsEnVivo,
+  type NuevoUsuarioPayload,
 } from './services/firebaseWms';
 import { ConfiguracionModule } from './components/ConfiguracionModule';
 import { DashboardModule } from './components/DashboardModule';
@@ -128,16 +130,6 @@ export default function App() {
         setSesion(null);
         setDb(crearWmsDatabaseVacio());
         setAuthCargando(false);
-        return;
-      }
-
-      if (!firebaseUser.emailVerified) {
-        await signOut(auth).catch(() => {});
-        if (active) {
-          setAuthError('Tu cuenta de Google debe tener el correo verificado.');
-          setSesion(null);
-          setAuthCargando(false);
-        }
         return;
       }
 
@@ -542,6 +534,18 @@ export default function App() {
     }
   }
 
+  async function handleCrearUsuario(payload: NuevoUsuarioPayload): Promise<boolean> {
+    if (!sesion) return false;
+    try {
+      const creado = await crearUsuarioConAccesoFirestore(payload, sesion.id);
+      notify(`Usuario "${creado.usuario}" creado con rol ${creado.rol} y acceso inmediato.`);
+      return true;
+    } catch (err: unknown) {
+      notify(extraerMensajeError(err, 'No se pudo crear el usuario.'), 'error');
+      return false;
+    }
+  }
+
   async function handleSaveUsuario(usuario: UsuarioWMS, _isEdit: boolean) {
     if (!sesion) return;
     try {
@@ -910,6 +914,7 @@ export default function App() {
               onDeleteCliente={handleDeleteCliente}
               onAddTransporte={handleAddTransporte}
               onDeleteTransporte={handleDeleteTransporte}
+              onCreateUsuario={handleCrearUsuario}
               onSaveUsuario={handleSaveUsuario}
               onToggleUsuario={handleToggleUsuario}
               onDeleteUsuario={handleDeleteUsuario}

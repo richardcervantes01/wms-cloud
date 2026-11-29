@@ -791,7 +791,7 @@ export function InventariosModule({
               >
                 {operariosActivos.todos.length === 0 ? (
                   <option value="">
-                    Los usuarios aparecerán aquí al iniciar sesión con Google
+                    Crea usuarios en Configuración → Usuarios para asignarlos aquí
                   </option>
                 ) : (
                   <>

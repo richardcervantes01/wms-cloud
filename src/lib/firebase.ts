@@ -1,17 +1,49 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { createUserWithEmailAndPassword, getAuth, signOut as firebaseSignOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const WORKSPACE_ID = 'wms-principal';
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'richardcervantes01@gmail.com';
+export const WMS_EMAIL_DOMAIN = 'wmscloud.app';
 
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+export function normalizarUsuarioLogin(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 60);
+}
+
+export function resolverEmailAuth(usuarioOCorreo: string): string {
+  const limpio = String(usuarioOCorreo || '').trim().toLowerCase();
+  if (limpio.includes('@')) return limpio;
+  const usuario = normalizarUsuarioLogin(limpio);
+  return usuario ? `${usuario}@${WMS_EMAIL_DOMAIN}` : '';
+}
+
+/**
+ * Crea una cuenta en Firebase Auth (Correo/Contraseña) usando una instancia secundaria temporal
+ * para no cerrar ni alterar la sesión activa del Administrador.
+ */
+export async function crearCuentaAuthSecundaria(email: string, password: string): Promise<string> {
+  const appName = `wms-admin-provision-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const secondaryApp = initializeApp(firebaseConfig, appName);
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+    const uid = cred.user.uid;
+    await firebaseSignOut(secondaryAuth).catch(() => {});
+    return uid;
+  } finally {
+    await deleteApp(secondaryApp).catch(() => {});
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

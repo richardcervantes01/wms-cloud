@@ -1,9 +1,9 @@
 # WMS Cloud Corporativo — Security Specification (Phase 0 TDD)
 
 ## 1. Core Data Invariants
-1. **Verified Identity & Zero-Trust Entry**: Every read/write requires an authenticated Google user with `request.auth.token.email_verified == true`. Unauthenticated requests are unconditionally rejected by the global catch-all deny rule.
-2. **Role Privilege Isolation**: Users cannot self-assign `Administrador` or `Supervisor` roles during registration (except the bootstrapped admin `richardcervantes01@gmail.com` with `email_verified == true`). Only an Administrator (`isAdmin()`) may change `rol`, `activo`, or manage `/admins/{userId}`.
-3. **PII Isolation (Split Collection)**: Private user email addresses are stored exclusively in `/users/{userId}/private/info` and are readable/writable only by `request.auth.uid == userId` or `isAdmin()`. Public operational staff profiles in `/users/{userId}` contain zero PII.
+1. **Admin-Provisioned Access & Verified Admin Bootstrap**: Unauthenticated requests are unconditionally rejected. Bootstrapping as the initial owner (`richardcervantes01@gmail.com`) strictly requires `request.auth.token.email_verified == true`. All employee accounts (username/password) must be explicitly provisioned by an Administrator into `/users/{userId}` with `activo == true`; self-registration into `/users/{userId}` is forbidden.
+2. **Role Privilege Isolation**: Only an Administrator (`isAdmin()`) may create `/users/{userId}`, modify `rol` or `activo`, or manage `/admins/{userId}`. An unverified or non-admin caller can never create a profile or grant themselves privileges.
+3. **PII Isolation (Split Collection)**: Private user email/login identifiers are stored exclusively in `/users/{userId}/private/info` and are readable/writable only by `request.auth.uid == userId` or `isAdmin()`. Public operational staff profiles in `/users/{userId}` contain zero PII.
 4. **Workspace Integrity & Anti-Orphan Writes**: Every warehouse document belongs strictly to `workspaceId == 'wms-principal'`, uses validated regex IDs (`^[a-zA-Z0-9_\-]+$`, `<= 128` chars), enforces strict `hasAll` + `hasOnly` key allowlists, enforces string `.size()` limits, and uses server timestamps (`request.time`).
 5. **Relational Consistency**: Creating a `Ubicacion` requires its parent `Bodega` to exist (`existsAfter`). Creating an `InventarioItem` requires its `Ubicacion` and `Cliente` to exist (`existsAfter`).
 6. **Immutable Audit Ledger (`kardex`)**: Kardex movements are append-only (`create` only for active warehouse users); `update` and `delete` are forbidden for non-admin users to protect inventory traceability.
@@ -13,7 +13,7 @@
    - Only `Administrador` or `Supervisor` can create, annul, or apply stock adjustments on `OrdenInventario`; assigned `Operador` users may only update counting fields (`items`, `estado`, `fecha_completado`, `updatedAt`) on orders assigned to them.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Must All Return `PERMISSION_DENIED`)
-1. **Self-Admin Registration Spoof**: Non-admin user tries to create `/users/{uid}` with `rol: "Administrador"`.
+1. **Unauthorized Self-Registration Spoof**: Non-admin user tries to create `/users/{uid}` with any role (`Operador` or `Administrador`).
 2. **Ghost Field / Shadow Update**: Authenticated user sends extra key `isVerified: true` or `shadowFlag: 1` when creating/updating a `Producto`.
 3. **Email Spoofing Without Verification**: Token carries admin email but `email_verified: false` attempting to write `/admins/{uid}`.
 4. **Cross-User PII Read**: Operator A attempts `get` on `/users/{operatorB}/private/info`.

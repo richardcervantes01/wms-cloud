@@ -1,6 +1,22 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Download, Lock, Plus, Save, ShieldAlert, Trash2, Unlock } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  Lock,
+  Plus,
+  RefreshCw,
+  Save,
+  ShieldAlert,
+  Trash2,
+  Unlock,
+  UserPlus,
+} from 'lucide-react';
 import { exportarPlantillaExcel, leerCampo } from '../lib/excel';
+import { normalizarUsuarioLogin } from '../lib/firebase';
+import type { NuevoUsuarioPayload } from '../services/firebaseWms';
 import {
   compararUbicacionesPorNivel,
   construirListaUbicaciones,
@@ -49,6 +65,7 @@ interface ConfiguracionModuleProps {
   onDeleteCliente: (id: string) => void;
   onAddTransporte: (transporte: Transporte) => void;
   onDeleteTransporte: (id: string) => void;
+  onCreateUsuario: (payload: NuevoUsuarioPayload) => Promise<boolean>;
   onSaveUsuario: (usuario: UsuarioWMS, isEdit: boolean) => void;
   onToggleUsuario: (id: string) => void;
   onDeleteUsuario: (id: string) => void;
@@ -81,6 +98,7 @@ export function ConfiguracionModule({
   onDeleteCliente,
   onAddTransporte,
   onDeleteTransporte,
+  onCreateUsuario,
   onSaveUsuario,
   onToggleUsuario,
   onDeleteUsuario,
@@ -208,7 +226,17 @@ export function ConfiguracionModule({
   const [usrEditId, setUsrEditId] = useState('');
   const [usrNombre, setUsrNombre] = useState('');
   const [usrLogin, setUsrLogin] = useState('');
+  const [usrPassword, setUsrPassword] = useState('');
+  const [mostrarUsrPass, setMostrarUsrPass] = useState(false);
   const [usrRol, setUsrRol] = useState<RolUsuario>('Operador');
+  const [creandoUsuario, setCreandoUsuario] = useState(false);
+  const [credencialesRecientes, setCredencialesRecientes] = useState<{
+    nombre: string;
+    usuario: string;
+    password: string;
+    rol: RolUsuario;
+  } | null>(null);
+  const [copiadoCred, setCopiadoCred] = useState(false);
 
   const bodegaDirectaObj = db.bodegas.find((b) => b.codigo === dirBod) ?? db.bodegas[0] ?? null;
 
@@ -566,22 +594,76 @@ export function ConfiguracionModule({
     setTraTipo('');
   }
 
+  function generarPasswordSugerida() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const bytes = new Uint32Array(10);
+    crypto.getRandomValues(bytes);
+    let pass = 'Wms-';
+    for (let i = 0; i < 6; i++) {
+      pass += chars[bytes[i] % chars.length];
+    }
+    setUsrPassword(pass);
+    setMostrarUsrPass(true);
+  }
+
+  async function handleCopiarCredenciales() {
+    if (!credencialesRecientes) return;
+    const texto = `Acceso WMS Cloud Corporativo\nNombre: ${credencialesRecientes.nombre}\nUsuario: ${credencialesRecientes.usuario}\nContraseña: ${credencialesRecientes.password}\nRol: ${credencialesRecientes.rol}`;
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiadoCred(true);
+      setTimeout(() => setCopiadoCred(false), 2500);
+    } catch {
+      onNotify('No se pudo copiar automáticamente; copia los datos manualmente.', 'info');
+    }
+  }
+
   async function handleGuardarUsuario(e: FormEvent) {
     e.preventDefault();
     if (!esAdmin) {
       onNotify('Solo los Administradores pueden gestionar usuarios.', 'error');
       return;
     }
-    if (!usrEditId) {
-      onNotify('Selecciona un usuario de la tabla para modificar su perfil o rol.', 'info');
+
+    const nombre = usrNombre.trim();
+    const usuario = normalizarUsuarioLogin(usrLogin);
+    if (!nombre || !usuario) {
+      onNotify('Ingresa un nombre completo y un usuario válido (sin espacios).', 'error');
       return;
     }
-    const nombre = usrNombre.trim();
-    const usuario = usrLogin.trim().toLowerCase();
-    if (!nombre || !usuario) return;
 
     if (db.usuarios.some((u) => u.usuario.toLowerCase() === usuario && u.id !== usrEditId)) {
       onNotify(`El usuario "${usuario}" ya está registrado.`, 'error');
+      return;
+    }
+
+    if (!usrEditId) {
+      if (usrPassword.length < 6) {
+        onNotify('La contraseña inicial debe tener al menos 6 caracteres.', 'error');
+        return;
+      }
+      setCreandoUsuario(true);
+      const ok = await onCreateUsuario({
+        nombre,
+        usuario,
+        password: usrPassword,
+        rol: usrRol,
+      });
+      setCreandoUsuario(false);
+      if (ok) {
+        setCredencialesRecientes({
+          nombre,
+          usuario,
+          password: usrPassword,
+          rol: usrRol,
+        });
+        setCopiadoCred(false);
+        setUsrNombre('');
+        setUsrLogin('');
+        setUsrPassword('');
+        setMostrarUsrPass(false);
+        setUsrRol('Operador');
+      }
       return;
     }
 
@@ -602,6 +684,7 @@ export function ConfiguracionModule({
     setUsrEditId('');
     setUsrNombre('');
     setUsrLogin('');
+    setUsrPassword('');
     setUsrRol('Operador');
   }
 
@@ -1745,87 +1828,224 @@ export function ConfiguracionModule({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600">
-                Cada integrante del equipo que inicie sesión con su cuenta de{' '}
-                <strong className="text-slate-900">Google</strong> se registra automáticamente como{' '}
-                <strong className="text-slate-900">Operador</strong> y aparece en vivo en esta lista.
-                Desde aquí puedes promoverlo a <strong className="text-slate-900">Supervisor</strong>{' '}
-                o <strong className="text-slate-900">Administrador</strong>, o desactivar su acceso.
-              </div>
+              {credencialesRecientes && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-display text-sm font-bold text-emerald-950">
+                        Usuario creado con acceso inmediato
+                      </p>
+                      <p className="mt-0.5 text-emerald-800">
+                        Entrega estas credenciales a <strong>{credencialesRecientes.nombre}</strong>{' '}
+                        (no necesita cuenta de Gmail):
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopiarCredenciales}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-100"
+                      >
+                        {copiadoCred ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-700" />
+                            <span>Copiado</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>Copiar credenciales</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCredencialesRecientes(null)}
+                        className="font-semibold text-emerald-700 hover:text-emerald-950"
+                      >
+                        Ocultar
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-emerald-200 bg-white px-3.5 py-2.5 sm:grid-cols-3">
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase text-slate-400">
+                        Usuario
+                      </span>
+                      <p className="font-mono text-xs font-bold text-slate-900">
+                        {credencialesRecientes.usuario}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase text-slate-400">
+                        Contraseña
+                      </span>
+                      <p className="font-mono text-xs font-bold text-slate-900">
+                        {credencialesRecientes.password}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase text-slate-400">
+                        Rol asignado
+                      </span>
+                      <p className="text-xs font-bold text-sky-800">{credencialesRecientes.rol}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-              {usrEditId && (
-                <form
-                  onSubmit={handleGuardarUsuario}
-                  className="space-y-4 rounded-xl border border-sky-200 bg-sky-50/40 p-5"
-                >
-                  <div className="flex items-center justify-between border-b border-sky-100 pb-2.5">
+              <form
+                onSubmit={handleGuardarUsuario}
+                className={`space-y-4 rounded-xl border p-5 ${
+                  usrEditId
+                    ? 'border-sky-200 bg-sky-50/40'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div>
                     <h2 className="font-display text-sm font-bold text-slate-900">
-                      Editando usuario: {usrLogin}
+                      {usrEditId
+                        ? `Editando usuario: ${usrLogin}`
+                        : 'Crear Nuevo Usuario y Asignar Acceso'}
                     </h2>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {usrEditId
+                        ? 'Actualiza el nombre visible o el nivel de permisos del usuario.'
+                        : 'Crea credenciales internas (usuario y contraseña) sin requerir cuentas de Gmail.'}
+                    </p>
+                  </div>
+                  {usrEditId && (
                     <button
                       type="button"
                       onClick={() => {
                         setUsrEditId('');
                         setUsrNombre('');
                         setUsrLogin('');
+                        setUsrPassword('');
                         setUsrRol('Operador');
                       }}
                       className="text-xs font-semibold text-slate-500 hover:text-slate-800"
                     >
                       Cancelar edición
                     </button>
-                  </div>
+                  )}
+                </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Nombre Completo *
-                      </label>
-                      <input
-                        required
-                        value={usrNombre}
-                        onChange={(e) => setUsrNombre(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Usuario *
-                      </label>
-                      <input
-                        required
-                        value={usrLogin}
-                        onChange={(e) => setUsrLogin(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm lowercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Rol en Almacén *
-                      </label>
-                      <select
-                        value={usrRol}
-                        onChange={(e) => setUsrRol(e.target.value as RolUsuario)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      >
-                        <option value="Administrador">Administrador</option>
-                        <option value="Supervisor">Supervisor</option>
-                        <option value="Operador">Operador</option>
-                      </select>
-                    </div>
+                <div
+                  className={`grid grid-cols-1 gap-4 ${
+                    usrEditId ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'
+                  }`}
+                >
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Nombre Completo *
+                    </label>
+                    <input
+                      required
+                      value={usrNombre}
+                      onChange={(e) => setUsrNombre(e.target.value)}
+                      placeholder="Ej. Carlos Pérez"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
                   </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Usuario de Acceso *
+                    </label>
+                    <input
+                      required
+                      disabled={Boolean(usrEditId)}
+                      value={usrLogin}
+                      onChange={(e) => setUsrLogin(normalizarUsuarioLogin(e.target.value))}
+                      placeholder="Ej. cperez"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm lowercase disabled:bg-slate-100 disabled:text-slate-500"
+                    />
+                  </div>
+                  {!usrEditId && (
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-700">
+                          Contraseña inicial *
+                        </label>
+                        <button
+                          type="button"
+                          onClick={generarPasswordSugerida}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:text-sky-900"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>Generar</span>
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={mostrarUsrPass ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={usrPassword}
+                          onChange={(e) => setUsrPassword(e.target.value)}
+                          placeholder="Mín. 6 caracteres"
+                          className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-9 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setMostrarUsrPass((v) => !v)}
+                          aria-label={mostrarUsrPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                        >
+                          {mostrarUsrPass ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Rol / Nivel de Acceso *
+                    </label>
+                    <select
+                      value={usrRol}
+                      onChange={(e) => setUsrRol(e.target.value as RolUsuario)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
-                      <Save className="h-3.5 w-3.5" />
-                      <span>Guardar Cambios</span>
-                    </button>
+                      <option value="Operador">Operador</option>
+                      <option value="Supervisor">Supervisor</option>
+                      <option value="Administrador">Administrador</option>
+                    </select>
                   </div>
-                </form>
-              )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <p className="text-[11px] text-slate-500">
+                    {usrRol === 'Administrador' &&
+                      'Administrador: control total del almacén, maestros, ajustes y creación de usuarios.'}
+                    {usrRol === 'Supervisor' &&
+                      'Supervisor: operaciones, catálogo de SKUs/bodegas/clientes y gestión/ajuste de inventarios.'}
+                    {usrRol === 'Operador' &&
+                      'Operador: recepción, pedidos, despachos, traslados y ejecución de conteos asignados.'}
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={creandoUsuario}
+                    className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  >
+                    {usrEditId ? (
+                      <>
+                        <Save className="h-3.5 w-3.5" />
+                        <span>Guardar Cambios</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="h-3.5 w-3.5" />
+                        <span>{creandoUsuario ? 'Creando usuario...' : 'Crear Usuario con Acceso'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
 

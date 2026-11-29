@@ -1,7 +1,18 @@
-import { useState } from 'react';
-import { signInWithPopup, signOut } from 'firebase/auth';
-import { ArrowRight, ShieldCheck, Users } from 'lucide-react';
-import { auth, extraerMensajeError, googleProvider } from '../lib/firebase';
+import { useState, type FormEvent } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, ShieldCheck, User, Users } from 'lucide-react';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  extraerMensajeError,
+  resolverEmailAuth,
+} from '../lib/firebase';
 import { asegurarPerfilUsuario } from '../services/firebaseWms';
 import type { SesionUsuario } from '../types/wms';
 
@@ -10,37 +21,141 @@ interface LoginCoverProps {
   externalError?: string;
 }
 
+type ModoAcceso = 'login' | 'setup-admin';
+
+function traducirErrorAuth(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found' ||
+    code === 'auth/invalid-email'
+  ) {
+    return 'Usuario o contraseña incorrectos.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'Activa el proveedor "Correo electrónico/Contraseña" en Firebase Console → Authentication → Sign-in method.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Demasiados intentos fallidos. Espera unos minutos e intenta nuevamente.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'La contraseña debe tener al menos 6 caracteres.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'Esta cuenta administrador ya existe. Usa el botón inferior para recibir un enlace y definir tu contraseña.';
+  }
+  return extraerMensajeError(err, 'No se pudo iniciar sesión.');
+}
+
 export function LoginCover({ onLoginSuccess, externalError }: LoginCoverProps) {
+  const [modo, setModo] = useState<ModoAcceso>('login');
+  const [usuario, setUsuario] = useState('');
+  const [password, setPassword] = useState('');
+  const [mostrarPass, setMostrarPass] = useState(false);
+
+  // Estado para activación inicial del primer Administrador
+  const [adminEmail, setAdminEmail] = useState(BOOTSTRAPPED_ADMIN_EMAIL);
+  const [adminPass, setAdminPass] = useState('');
+  const [adminPassConfirm, setAdminPassConfirm] = useState('');
+  const [mostrarResetAdmin, setMostrarResetAdmin] = useState(false);
+
   const [error, setError] = useState('');
+  const [aviso, setAviso] = useState('');
   const [cargando, setCargando] = useState(false);
 
   const mensajeError = error || externalError || '';
 
-  async function handleGoogleLogin() {
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
     setError('');
+    setAviso('');
+
+    const emailAuth = resolverEmailAuth(usuario);
+    if (!emailAuth || !password) {
+      setError('Ingresa tu usuario y contraseña.');
+      return;
+    }
+
     setCargando(true);
-
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (!cred.user.emailVerified) {
-        await signOut(auth);
-        setError('Tu cuenta de Google debe tener el correo verificado para acceder.');
-        return;
-      }
-
+      const cred = await signInWithEmailAndPassword(auth, emailAuth, password);
       const sesion = await asegurarPerfilUsuario(cred.user);
       onLoginSuccess(sesion);
     } catch (err: unknown) {
+      await signOut(auth).catch(() => {});
+      setError(traducirErrorAuth(err));
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function handleCrearAdminInicial(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setAviso('');
+    setMostrarResetAdmin(false);
+
+    const correo = adminEmail.trim().toLowerCase();
+    if (!correo || !correo.includes('@')) {
+      setError('Ingresa un correo válido para el Administrador principal.');
+      return;
+    }
+    if (adminPass.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (adminPass !== adminPassConfirm) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
+
+    setCargando(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, correo, adminPass);
+      await sendEmailVerification(cred.user);
+      await signOut(auth);
+      setAdminPass('');
+      setAdminPassConfirm('');
+      setUsuario(correo);
+      setModo('login');
+      setAviso(
+        `Cuenta Administrador creada. Revisa tu bandeja de entrada en ${correo}, haz clic en el enlace de verificación y luego ingresa con tu contraseña.`
+      );
+    } catch (err: unknown) {
       const code =
-        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setError('Inicio de sesión cancelado.');
-      } else if (code === 'auth/popup-blocked') {
-        setError('El navegador bloqueó la ventana de Google. Permite ventanas emergentes e intenta de nuevo.');
-      } else {
-        await signOut(auth).catch(() => {});
-        setError(extraerMensajeError(err, 'No se pudo iniciar sesión con Google.'));
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/email-already-in-use') {
+        setMostrarResetAdmin(true);
       }
+      setError(traducirErrorAuth(err));
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function handleEnviarResetPassword() {
+    const correo = adminEmail.trim().toLowerCase();
+    if (!correo || !correo.includes('@')) {
+      setError('Ingresa el correo del Administrador para recibir el enlace.');
+      return;
+    }
+    setError('');
+    setAviso('');
+    setCargando(true);
+    try {
+      await sendPasswordResetEmail(auth, correo);
+      setMostrarResetAdmin(false);
+      setUsuario(correo);
+      setModo('login');
+      setAviso(
+        `Enviamos un enlace a ${correo} para definir o restablecer tu contraseña. Al completarlo, ingresa aquí con tu correo y contraseña.`
+      );
+    } catch (err: unknown) {
+      setError(traducirErrorAuth(err));
     } finally {
       setCargando(false);
     }
@@ -81,7 +196,7 @@ export function LoginCover({ onLoginSuccess, externalError }: LoginCoverProps) {
             </h1>
             <p className="max-w-lg text-sm leading-relaxed text-slate-300 sm:text-[15px]">
               Centraliza recepciones, reservas de pedidos, traslados, conteos cíclicos, despachos y
-              trazabilidad Kardex con sincronización instantánea para todo tu equipo operativo.
+              trazabilidad Kardex con usuarios y permisos administrados por tu empresa.
             </p>
           </div>
 
@@ -196,10 +311,10 @@ export function LoginCover({ onLoginSuccess, externalError }: LoginCoverProps) {
             </div>
             <div>
               <h2 className="font-display text-xs font-semibold text-white">
-                Firebase en Tiempo Real
+                Accesos por Rol
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                Sincronización instantánea multiusuario respaldada por Cloud Firestore y control por roles.
+                Usuarios creados por el Administrador con credenciales propias y sincronización en vivo.
               </p>
             </div>
           </div>
@@ -216,57 +331,205 @@ export function LoginCover({ onLoginSuccess, externalError }: LoginCoverProps) {
       {/* PANEL DERECHO DE ACCESO CORPORATIVO (5 COLUMNAS)                  */}
       {/* ================================================================= */}
       <section className="flex flex-col justify-center bg-white px-8 py-12 sm:px-12 lg:col-span-5 lg:px-16">
-        <div className="mx-auto w-full max-w-sm space-y-7">
-          <div className="space-y-2">
-            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-              Acceso corporativo
-            </h2>
-            <p className="text-sm leading-relaxed text-slate-600">
-              Inicia sesión con tu cuenta de Google para operar el almacén en tiempo real junto con
-              todo el equipo.
-            </p>
-          </div>
+        <div className="mx-auto w-full max-w-sm space-y-6">
+          {modo === 'login' ? (
+            <>
+              <div className="space-y-2">
+                <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+                  Acceso corporativo
+                </h2>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  Ingresa con el usuario y contraseña asignados por el Administrador del almacén.
+                </p>
+              </div>
 
-          {mensajeError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-              {mensajeError}
-            </div>
+              {aviso && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                  {aviso}
+                </div>
+              )}
+
+              {mensajeError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  {mensajeError}
+                </div>
+              )}
+
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Usuario o correo
+                  </label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={usuario}
+                      onChange={(e) => setUsuario(e.target.value)}
+                      placeholder="ej. cperez o admin"
+                      className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Contraseña
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type={mostrarPass ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMostrarPass((v) => !v)}
+                      aria-label={mostrarPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
+                    >
+                      {mostrarPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={cargando}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                >
+                  <span>{cargando ? 'Validando acceso...' : 'Ingresar al WMS'}</span>
+                  {!cargando && <ArrowRight className="h-4 w-4" />}
+                </button>
+              </form>
+
+              <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setAviso('');
+                    setMostrarResetAdmin(false);
+                    setModo('setup-admin');
+                  }}
+                  className="inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:text-sky-900"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>¿Primera vez? Configurar cuenta Administrador</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+                  Configurar Administrador
+                </h2>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  Define una contraseña para el correo propietario del WMS. Luego podrás crear
+                  usuarios internos desde <strong>Configuración → Usuarios</strong>.
+                </p>
+              </div>
+
+              {mensajeError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                  {mensajeError}
+                </div>
+              )}
+
+              <form onSubmit={handleCrearAdminInicial} className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Correo del Administrador principal
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Nueva contraseña (mínimo 6 caracteres)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={adminPass}
+                    onChange={(e) => setAdminPass(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Confirmar contraseña
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={adminPassConfirm}
+                    onChange={(e) => setAdminPassConfirm(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={cargando}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                >
+                  <span>{cargando ? 'Creando cuenta...' : 'Crear acceso Administrador'}</span>
+                  {!cargando && <ArrowRight className="h-4 w-4" />}
+                </button>
+              </form>
+
+              <div className="space-y-2 border-t border-slate-200 pt-4 text-xs">
+                <button
+                  type="button"
+                  disabled={cargando}
+                  onClick={handleEnviarResetPassword}
+                  className={`block w-full rounded-lg border px-3 py-2 text-center font-semibold transition ${
+                    mostrarResetAdmin
+                      ? 'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  Ya tengo cuenta · Enviar correo para definir/restablecer contraseña
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setAviso('');
+                    setModo('login');
+                  }}
+                  className="block w-full pt-1 text-center font-semibold text-slate-500 hover:text-slate-900"
+                >
+                  Volver al inicio de sesión
+                </button>
+              </div>
+            </>
           )}
-
-          <button
-            type="button"
-            disabled={cargando}
-            onClick={handleGoogleLogin}
-            className="flex w-full items-center justify-center gap-3 rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-              <path
-                fill="#EA4335"
-                d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8.8 12 .8 7.4.8 3.5 3.4 1.6 7.2l3.6 2.8C6.1 7.2 8.8 5 12 5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.2 14.7c-.2-.8-.4-1.7-.4-2.7s.2-1.9.4-2.7L1.6 6.5C.6 8.2 0 10 0 12s.6 3.8 1.6 5.5l3.6-2.8z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23.2c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.2 0-5.9-2.2-6.8-5.1l-3.6 2.8c1.9 3.8 5.8 7 10.4 7z"
-              />
-            </svg>
-            <span>{cargando ? 'Validando acceso...' : 'Continuar con Google'}</span>
-            {!cargando && <ArrowRight className="h-4 w-4" />}
-          </button>
 
           <div className="space-y-3 border-t border-slate-200 pt-5 text-xs text-slate-600">
             <div className="flex items-start gap-2.5">
               <Users className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
               <p className="leading-relaxed">
-                Cada integrante del equipo que ingrese con Google se sincroniza en vivo y puede
-                recibir roles de <strong className="text-slate-900">Operador</strong>,{' '}
+                No se requiere Gmail: el Administrador crea cada usuario y asigna permisos de{' '}
+                <strong className="text-slate-900">Operador</strong>,{' '}
                 <strong className="text-slate-900">Supervisor</strong> o{' '}
                 <strong className="text-slate-900">Administrador</strong>.
               </p>
@@ -274,8 +537,8 @@ export function LoginCover({ onLoginSuccess, externalError }: LoginCoverProps) {
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
               <p className="leading-relaxed">
-                Todos los movimientos de stock, picking, traslados y Kardex se guardan
-                atómicamente en la nube con actualización inmediata entre usuarios.
+                Cada movimiento de stock, picking, traslado y Kardex se sincroniza en vivo con
+                control de cuentas activas en Firebase.
               </p>
             </div>
           </div>

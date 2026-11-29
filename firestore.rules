@@ -40,19 +40,22 @@ service cloud.firestore {
       return (val is int || val is float) && val >= 0;
     }
 
+    // Bootstrapped owner strictly requires verified email to prevent email spoofing
     function isBootstrappedAdmin() {
       return isVerifiedUser() && request.auth.token.email == 'richardcervantes01@gmail.com';
     }
 
+    // Explicit admin grants in /admins/{uid} can only be written by an existing Admin
     function isAdmin() {
       return isBootstrappedAdmin()
-        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    // Active members must be explicitly provisioned by an Admin in /users/{uid} with activo == true
     function isActiveMember() {
       return isAdmin()
         || (
-          isVerifiedUser()
+          isSignedIn()
           && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activo == true
         );
@@ -61,7 +64,7 @@ service cloud.firestore {
     function isSupervisorOrAdmin() {
       return isAdmin()
         || (
-          isVerifiedUser()
+          isSignedIn()
           && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activo == true
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol in ['Administrador', 'Supervisor']
@@ -384,7 +387,7 @@ service cloud.firestore {
     // RBAC & USER PROFILES (PILLAR 6: PII ISOLATION)
     // =========================================================================
     match /admins/{userId} {
-      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if isValidId(userId)
         && isAdmin()
         && isValidAdminGrant(incoming(), userId)
@@ -393,25 +396,16 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isActiveMember());
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isActiveMember());
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
+      // Only Administrators (or verified bootstrapped owner) may provision WMS user accounts
       allow create: if isValidId(userId)
-        && isVerifiedUser()
+        && isAdmin()
         && isValidUserProfile(incoming(), userId)
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          // Bootstrapped admin or existing admin can create any role
-          isAdmin()
-          // Regular verified user registering themselves can ONLY register as active Operador
-          || (
-            request.auth.uid == userId
-            && incoming().rol == 'Operador'
-            && incoming().activo == true
-          )
-        );
+        && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isVerifiedUser()
+        && isActiveMember()
         && isValidUserProfile(incoming(), userId)
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
@@ -419,7 +413,7 @@ service cloud.firestore {
         && (
           // Tier 1: Admin can update role, active status, name, username
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'usuario', 'rol', 'activo', 'updatedAt']))
-          // Tier 2: Owner can only update their own display name and username (NEVER rol or activo)
+          // Tier 2: Active owner can only update their own display name and username (NEVER rol or activo)
           || (
             request.auth.uid == userId
             && incoming().rol == existing().rol
@@ -429,16 +423,16 @@ service cloud.firestore {
         );
       allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
 
-      // Isolated PII subcollection (email)
+      // Isolated PII subcollection (email/login identifier)
       match /private/{docId} {
-        allow get: if isValidId(userId) && isValidId(docId) && isVerifiedUser()
+        allow get: if isValidId(userId) && isValidId(docId) && isSignedIn()
           && (request.auth.uid == userId || isAdmin());
-        allow create: if isValidId(userId) && docId == 'info' && isVerifiedUser()
-          && (request.auth.uid == userId || isAdmin())
+        allow create: if isValidId(userId) && docId == 'info'
+          && (isAdmin() || (isActiveMember() && request.auth.uid == userId))
           && isValidUserPrivateInfo(incoming(), userId)
           && incoming().updatedAt == request.time;
-        allow update: if isValidId(userId) && docId == 'info' && isVerifiedUser()
-          && (request.auth.uid == userId || isAdmin())
+        allow update: if isValidId(userId) && docId == 'info'
+          && (isAdmin() || (isActiveMember() && request.auth.uid == userId))
           && isValidUserPrivateInfo(incoming(), userId)
           && incoming().userId == existing().userId
           && incoming().updatedAt == request.time
@@ -479,7 +473,7 @@ service cloud.firestore {
     // =========================================================================
     match /almacenes/{almacenId} {
       allow get: if isValidId(almacenId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(almacenId)
         && isSupervisorOrAdmin()
         && isValidAlmacenEstado(incoming(), almacenId)
@@ -496,7 +490,7 @@ service cloud.firestore {
 
     match /clientes/{clienteId} {
       allow get: if isValidId(clienteId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(clienteId)
         && isSupervisorOrAdmin()
         && isValidCliente(incoming(), clienteId)
@@ -513,7 +507,7 @@ service cloud.firestore {
 
     match /transportes/{transporteId} {
       allow get: if isValidId(transporteId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(transporteId)
         && isSupervisorOrAdmin()
         && isValidTransporte(incoming(), transporteId)
@@ -530,7 +524,7 @@ service cloud.firestore {
 
     match /bodegas/{bodegaId} {
       allow get: if isValidId(bodegaId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(bodegaId)
         && isSupervisorOrAdmin()
         && isValidBodega(incoming(), bodegaId)
@@ -547,7 +541,7 @@ service cloud.firestore {
 
     match /ubicaciones/{ubicacionId} {
       allow get: if isValidId(ubicacionId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(ubicacionId)
         && isSupervisorOrAdmin()
         && isValidUbicacion(incoming(), ubicacionId)
@@ -570,7 +564,7 @@ service cloud.firestore {
 
     match /productos/{productoId} {
       allow get: if isValidId(productoId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(productoId)
         && isSupervisorOrAdmin()
         && isValidProducto(incoming(), productoId)
@@ -592,7 +586,7 @@ service cloud.firestore {
     // =========================================================================
     match /inventario/{inventarioId} {
       allow get: if isValidId(inventarioId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(inventarioId)
         && isActiveMember()
         && isValidInventarioItem(incoming(), inventarioId)
@@ -622,7 +616,7 @@ service cloud.firestore {
     // =========================================================================
     match /kardex/{kardexId} {
       allow get: if isValidId(kardexId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(kardexId)
         && isActiveMember()
         && isValidKardexMovimiento(incoming(), kardexId)
@@ -636,7 +630,7 @@ service cloud.firestore {
     // =========================================================================
     match /pedidos/{pedidoId} {
       allow get: if isValidId(pedidoId) && isActiveMember();
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(pedidoId)
         && isActiveMember()
         && isValidPedido(incoming(), pedidoId)
@@ -682,7 +676,7 @@ service cloud.firestore {
     match /ordenesInventario/{ordenId} {
       allow get: if isValidId(ordenId) && isActiveMember()
         && (isSupervisorOrAdmin() || existing().operario_id == request.auth.uid);
-      allow list: if isVerifiedUser() && resource.data.workspaceId == 'wms-principal';
+      allow list: if isSignedIn() && resource.data.workspaceId == 'wms-principal';
       allow create: if isValidId(ordenId)
         && isSupervisorOrAdmin()
         && isValidOrdenInventario(incoming(), ordenId)

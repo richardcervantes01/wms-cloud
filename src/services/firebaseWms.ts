@@ -18,10 +18,13 @@ import {
 } from 'firebase/firestore';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
+  crearCuentaAuthSecundaria,
   db,
   handleFirestoreError,
+  normalizarUsuarioLogin,
   OperationType,
   recortarTexto,
+  resolverEmailAuth,
   sanitizarId,
   WORKSPACE_ID,
 } from '../lib/firebase';
@@ -114,7 +117,10 @@ export function crearWmsDatabaseVacio(): WmsDatabase {
 export async function asegurarPerfilUsuario(firebaseUser: User): Promise<SesionUsuario> {
   const uid = sanitizarId(firebaseUser.uid, 'usr');
   const email = (firebaseUser.email || '').trim().toLowerCase();
-  const esBootAdmin = email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+  const esBootAdminVerificado =
+    email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() && Boolean(firebaseUser.emailVerified);
+  const esBootAdminSinVerificar =
+    email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() && !firebaseUser.emailVerified;
   const userRef = doc(db, 'users', uid);
   const privateRef = doc(db, 'users', uid, 'private', 'info');
   const adminRef = doc(db, 'admins', uid);
@@ -124,11 +130,11 @@ export async function asegurarPerfilUsuario(firebaseUser: User): Promise<SesionU
 
     if (snap.exists()) {
       const data = snap.data() as UsuarioWMS;
-      if (!data.activo && !esBootAdmin) {
+      if (!data.activo && !esBootAdminVerificado) {
         throw new Error('Tu cuenta se encuentra desactivada. Contacta al administrador del almacén.');
       }
 
-      if (esBootAdmin) {
+      if (esBootAdminVerificado) {
         const adminSnap = await getDoc(adminRef);
         if (!adminSnap.exists()) {
           await setDoc(adminRef, {
@@ -146,8 +152,7 @@ export async function asegurarPerfilUsuario(firebaseUser: User): Promise<SesionU
         }
       }
 
-      // Asegurar email en subcolección privada
-      if (email) {
+      if (email && esBootAdminVerificado) {
         const privSnap = await getDoc(privateRef);
         if (!privSnap.exists()) {
           await setDoc(privateRef, {
@@ -162,27 +167,36 @@ export async function asegurarPerfilUsuario(firebaseUser: User): Promise<SesionU
         id: uid,
         nombre: data.nombre,
         usuario: data.usuario,
-        rol: esBootAdmin ? 'Administrador' : data.rol,
+        rol: esBootAdminVerificado ? 'Administrador' : data.rol,
         modo: 'firebase',
       };
     }
 
+    // Solo el propietario verificado puede autoinicializar el primer perfil Administrador
+    if (!esBootAdminVerificado) {
+      if (esBootAdminSinVerificar) {
+        throw new Error(
+          `Verifica primero tu correo administrador (${BOOTSTRAPPED_ADMIN_EMAIL}) desde el enlace que te envió Firebase y vuelve a ingresar.`
+        );
+      }
+      throw new Error(
+        'Esta cuenta no tiene acceso autorizado al WMS. Solicita al Administrador que cree tu usuario.'
+      );
+    }
+
     const nombreDefault = recortarTexto(
-      firebaseUser.displayName || email.split('@')[0] || 'Usuario WMS',
+      firebaseUser.displayName || 'Administrador Principal',
       120
     );
-    const usuarioDefault = recortarTexto(
-      (email.split('@')[0] || uid.slice(0, 12)).toLowerCase().replace(/[^a-z0-9._-]/g, ''),
-      80
-    ) || `usr_${uid.slice(0, 8)}`;
-    const rolInicial: RolUsuario = esBootAdmin ? 'Administrador' : 'Operador';
+    const usuarioDefault =
+      recortarTexto(normalizarUsuarioLogin(email.split('@')[0] || 'admin'), 80) || 'admin';
 
     const batch = writeBatch(db);
     batch.set(userRef, {
       id: uid,
       nombre: nombreDefault,
       usuario: usuarioDefault,
-      rol: rolInicial,
+      rol: 'Administrador',
       activo: true,
       workspaceId: WORKSPACE_ID,
       createdAt: serverTimestamp(),
@@ -197,13 +211,11 @@ export async function asegurarPerfilUsuario(firebaseUser: User): Promise<SesionU
       });
     }
 
-    if (esBootAdmin) {
-      batch.set(adminRef, {
-        userId: uid,
-        grantedBy: uid,
-        createdAt: serverTimestamp(),
-      });
-    }
+    batch.set(adminRef, {
+      userId: uid,
+      grantedBy: uid,
+      createdAt: serverTimestamp(),
+    });
 
     await batch.commit();
 
@@ -211,11 +223,16 @@ export async function asegurarPerfilUsuario(firebaseUser: User): Promise<SesionU
       id: uid,
       nombre: nombreDefault,
       usuario: usuarioDefault,
-      rol: rolInicial,
+      rol: 'Administrador',
       modo: 'firebase',
     };
   } catch (error) {
-    if (error instanceof Error && error.message.includes('desactivada')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('desactivada') ||
+        error.message.includes('no tiene acceso autorizado') ||
+        error.message.includes('Verifica primero tu correo'))
+    ) {
       throw error;
     }
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
@@ -2103,6 +2120,100 @@ export async function eliminarTransporteFirestore(id: string): Promise<void> {
 // ============================================================================
 // ADMINISTRACIÓN DE USUARIOS Y ROLES RBAC EN FIRESTORE
 // ============================================================================
+export interface NuevoUsuarioPayload {
+  nombre: string;
+  usuario: string;
+  password: string;
+  rol: RolUsuario;
+}
+
+export async function crearUsuarioConAccesoFirestore(
+  payload: NuevoUsuarioPayload,
+  currentAdminUid: string
+): Promise<UsuarioWMS> {
+  const nombre = recortarTexto(payload.nombre, 120);
+  const usuario = normalizarUsuarioLogin(payload.usuario);
+  const password = payload.password;
+
+  if (!nombre) {
+    throw new Error('Ingresa el nombre completo del usuario.');
+  }
+  if (!usuario || usuario.length < 3) {
+    throw new Error('El nombre de usuario debe tener al menos 3 caracteres (letras, números, punto o guion).');
+  }
+  if (!password || password.length < 6) {
+    throw new Error('La contraseña debe tener al menos 6 caracteres.');
+  }
+
+  const emailInterno = resolverEmailAuth(usuario);
+  let newUid: string;
+
+  try {
+    newUid = await crearCuentaAuthSecundaria(emailInterno, password);
+  } catch (error: unknown) {
+    const code =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    if (code === 'auth/email-already-in-use') {
+      throw new Error(`El usuario "${usuario}" ya existe en Firebase Auth. Elige otro nombre de usuario.`);
+    }
+    if (code === 'auth/weak-password') {
+      throw new Error('La contraseña es muy débil. Usa al menos 6 caracteres.');
+    }
+    if (code === 'auth/operation-not-allowed') {
+      throw new Error(
+        'Habilita el método "Correo electrónico/Contraseña" en Firebase Console → Authentication → Sign-in method.'
+      );
+    }
+    throw new Error(
+      error instanceof Error ? error.message : 'No se pudo crear la cuenta en Firebase Auth.'
+    );
+  }
+
+  const uidSanitizado = sanitizarId(newUid, 'usr');
+  const userRef = doc(db, 'users', uidSanitizado);
+  const privRef = doc(db, 'users', uidSanitizado, 'private', 'info');
+  const adminRef = doc(db, 'admins', uidSanitizado);
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(userRef, {
+      id: uidSanitizado,
+      nombre,
+      usuario,
+      rol: payload.rol,
+      activo: true,
+      workspaceId: WORKSPACE_ID,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(privRef, {
+      userId: uidSanitizado,
+      email: recortarTexto(emailInterno, 180),
+      updatedAt: serverTimestamp(),
+    });
+    if (payload.rol === 'Administrador') {
+      batch.set(adminRef, {
+        userId: uidSanitizado,
+        grantedBy: currentAdminUid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+
+    return {
+      id: uidSanitizado,
+      nombre,
+      usuario,
+      rol: payload.rol,
+      activo: true,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `users/${uidSanitizado}`);
+  }
+}
+
 export async function actualizarUsuarioFirestore(
   usuario: Pick<UsuarioWMS, 'id' | 'nombre' | 'usuario' | 'rol' | 'activo'>,
   currentAdminUid: string
