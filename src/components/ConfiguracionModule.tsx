@@ -643,7 +643,7 @@ export function ConfiguracionModule({
           </p>
         </div>
         <a
-          href="/WMS-Cloud-Corporativo.html"
+          href="./WMS-Cloud-Corporativo.html"
           download="WMS-Cloud-Corporativo.html"
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-100 hover:bg-slate-50 whitespace-nowrap"
         >
